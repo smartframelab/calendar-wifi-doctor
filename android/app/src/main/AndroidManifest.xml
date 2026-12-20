@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <application android:icon="@drawable/wifi" android:theme="@style/AppTheme" android:label="Wi-Fi Doctor" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <application android:icon="@mipmap/ic_launcher" android:theme="@style/LaunchTheme" android:label="Wi-Fi Doctor" android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

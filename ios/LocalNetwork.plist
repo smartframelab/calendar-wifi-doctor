@@ -4,4 +4,9 @@
 <key>NSLocalNetworkUsageDescription</key>
 <string>Find AirPlay and Google Cast services on this network when you tap Start search. Names stay on this device.</string>
 <key>NSBonjourServices</key><array><string>_airplay._tcp</string><string>_googlecast._tcp</string></array>
+<key>UILaunchScreen</key>
+<dict>
+    <key>UIImageName</key><string>DoctorMark</string>
+    <key>UIColorName</key><string>LaunchWhite</string>
+</dict>
 </dict></plist>
