@@ -101,7 +101,7 @@ struct Home: View {
       ? "Hotspot on this phone · hotspot probe skipped"
       : doctor.snapshots.isEmpty
         ? "Current phone check: " + doctor.summary : "Network labels chosen manually"
-    var lines = ["Wi-Fi Doctor", model?.name ?? "Display unspecified", note]
+    var lines = ["Digital Calendar & Frame Wi-Fi Doctor", model?.name ?? "Display unspecified", note]
     for i in data.stages.indices {
       lines.append(
         ProbeResult.reportLine(data.stages[i].name, data.outcomes[answers[i]], doctor.snapshots[i]))
@@ -568,6 +568,7 @@ struct Home: View {
       Form {
         Section("About") {
           LabSignature()
+          Text("Digital Calendar & Frame Wi-Fi Doctor").font(.headline)
           projectRow("Web checker", "globe", web)
           projectRow(
             "More projects", "square.grid.2x2",
@@ -591,7 +592,7 @@ struct Home: View {
                 Spacer()
                 Image(systemName: "arrow.up.right").font(.caption)
               }
-              Text("Private preview · Access required").font(.caption).foregroundStyle(.secondary)
+              Text("Android releases and iOS source").font(.caption).foregroundStyle(.secondary)
             }.padding(.vertical, 6)
           }.tint(.primary)
           Button("MITNC-1.0 · License & notices") { notices = true }.tint(.primary)

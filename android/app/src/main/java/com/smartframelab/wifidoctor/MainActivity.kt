@@ -128,7 +128,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         else -> ProbeResult.guidance(attempts)
     }
     val report get() = buildList {
-        add("Wi-Fi Doctor")
+        add("Digital Calendar & Frame Wi-Fi Doctor")
         add(model?.getString("name") ?: "Display unspecified")
         if(hosting) add("Hotspot on this phone · hotspot probe skipped") else if(snapshots.isEmpty()) add("Current phone check: $summary") else add("Network labels chosen manually")
         answers.forEachIndexed { i, answer ->
@@ -735,6 +735,7 @@ private fun JSONObject.bands() = when(getString("band")) {
     Panel {
         Heading("About")
         LabSignature()
+        Text("Digital Calendar & Frame Wi-Fi Doctor",fontWeight=FontWeight.SemiBold)
         Column {
             DetailLink("Web checker",d.web,icon=Icons.Default.Search)
             DetailLink("More projects","https://smartframelab.com/about/#projects",icon=Icons.Default.List)
@@ -757,7 +758,7 @@ private fun JSONObject.bands() = when(getString("band")) {
             Text("smartframelab/calendar-wifi-doctor",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
             Text("↗")
         }
-        Text("Private preview · Access required",style=MaterialTheme.typography.bodySmall)
+        Text("Android releases and iOS source",style=MaterialTheme.typography.bodySmall)
         TextButton({show=true},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)) { Text("MITNC-1.0 · License & notices") }
     }
     if(show) AlertDialog(onDismissRequest={show=false},title={Text("License & notices")},text={

@@ -1,4 +1,4 @@
-# Calendar Wi-Fi Doctor
+# Digital Calendar & Frame Wi-Fi Doctor
 
 **Your calendar works on a hotspot. Why does it fail at home?** Check the phone beside the display, look up the model and repeat one delivery on both networks. Share the results with the person who can help.
 
@@ -12,9 +12,13 @@
   <a href="docs/screenshots/android-hotspot.webp"><img src="docs/screenshots/android-hotspot.webp" width="31%" alt="Android hotspot host mode skips the phone probe and records delivery on the display"></a>
 </p>
 
-*Preview 0.3.0 on the Android emulator and iOS simulator. Select an image to enlarge it.*
+*Wi-Fi Doctor 0.3.0 on Android and iOS. Select an image to enlarge it.*
 
-**Developer preview 0.3.0** · iOS 17+ and Android 8+ · Private repository
+**Version 0.3.0** · Android 8+ · iOS 17+
+
+[Download the signed Android APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest) · [Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
+
+Choose the APK under **Assets**. A SHA-256 checksum is included for verification. The iOS project builds in Xcode. If you installed a locally signed debug build, Android may reject an update signed with the release key. Save any reports you need before removing a debug build.
 
 [SmartFrameLab projects](https://smartframelab.com/about/#projects) · [Mobile preview](https://smartframelab.com/tools/wifi-compatibility/#native-app)
 
@@ -50,7 +54,7 @@ Open **Check**, **Devices** or **Settings** and choose **Nearby Devices**. Conne
 | Search stopped | You ended the check early. The list shows the last results received. |
 | Connection changed | Previous names have been cleared. Start again on the new connection. |
 
-On iPhone, allow **Local Network** when prompted. The simulator cannot validate this permission. The separate location permission for Wi-Fi identity is optional. Android uses system service discovery. With target SDK 36 the system may allow access without a Nearby Devices prompt. Revisit local network permissions before targeting SDK 37.
+On iPhone, allow **Local Network** when prompted. The separate location permission for Wi-Fi identity is optional. Android uses system service discovery. With target SDK 36 the system may allow access without a Nearby Devices prompt. Revisit local network permissions before targeting SDK 37.
 
 Only announced service names are displayed. The app never connects to those services. Closing the page or backgrounding the app clears the names. They stay out of history and reports. See the [local network checks](docs/nearby-checks.md) for test steps and platform references.
 
@@ -72,14 +76,14 @@ Only announced service names are displayed. The app never connects to those serv
 ## How the check works
 
 <p align="center">
-  <a href="docs/screenshots/android-network.webp"><img src="docs/screenshots/android-network.webp" width="31%" alt="Android emulator network settings with radio details, IP, gateways, DNS and copy controls"></a>
+  <a href="docs/screenshots/android-network.webp"><img src="docs/screenshots/android-network.webp" width="31%" alt="Android network settings with radio details, IP, gateways, DNS and copy controls"></a>
   &nbsp;
   <a href="docs/screenshots/android-devices.webp"><img src="docs/screenshots/android-devices.webp" width="31%" alt="Android device search with band filters and the A–Z index"></a>
   &nbsp;
   <a href="docs/screenshots/ios-settings.webp"><img src="docs/screenshots/ios-settings.webp" width="31%" alt="iOS settings with theme control, About links and GitHub license notices"></a>
 </p>
 
-*Android network details and device filters alongside iOS settings. All visible network addresses belong to the emulator.*
+*Android network details and device filters alongside iOS settings. Network values are examples.*
 
 <p align="center">
   <a href="docs/screenshots/android-results.webp"><img src="docs/screenshots/android-results.webp" width="34%" alt="Five verified replies and a gap in the response chart"></a>
@@ -87,7 +91,7 @@ Only announced service names are displayed. The app never connects to those serv
   <a href="docs/screenshots/android-requests.webp"><img src="docs/screenshots/android-requests.webp" width="34%" alt="Request details showing the fourth request timed out"></a>
 </p>
 
-*One Android emulator run. The gauge tracks completed requests. The gap marks a timeout. Only the five verified replies count toward the median.*
+*An Android check with one timeout. The gauge tracks completed requests. The gap marks a timeout. Only the five verified replies count toward the median.*
 
 Tap **Current Wi-Fi** or **Network details** for addresses, gateway and DNS. **API test** opens the single-request tool. After a check, **Request details** shows the individual replies. With local history enabled, tap **Last check** to open the report.
 
@@ -148,28 +152,20 @@ The optional Python 3 check compares a local website build with the model index,
 
 ## Roadmap
 
-**Status on December 20, 2026** · On Samsung SM-S9180, the home Wi-Fi step received six valid replies. The host-mode switch skipped the hotspot probe. Display delivery still needs a physical frame. Preview 0.3.0 includes separate phone measurements for each network and manual hotspot delivery.
+**December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
 | Milestone | Progress | What remains |
 | --- | --- | --- |
-| 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
-| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
-| 0.2 Nearby Devices | **Implemented** · Native screens, separate service status, countdown, interruption handling and retry. Start, stop, retry and automatic finish exercised on both simulators. | Verify iPhone permission denial and recovery, discover a real receiver, then repeat on guest Wi-Fi. |
+| 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Available on both platforms |
+| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
+| 0.2 Nearby Devices | **Implemented** · Native screens, separate service status, countdown, interruption handling and retry. Start, stop, retry and automatic finish checked on both platforms. | Verify iPhone permission denial and recovery, discover a real receiver, then repeat on guest Wi-Fi. |
 | 0.3 Field checks | **In progress** · Each stage keeps its own last completed phone check. When the phone supplies the hotspot, only the display result is recorded for that stage. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **In progress** · Nearby Devices includes accessible status headings and a scrollable layout. | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
-| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
-| 0.6 Public release readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
+| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android supports retry and browser fallback. | Verify live model matching, router selection and source links on both platforms after the website update |
+| 0.6 Public release readiness | **In progress** · Includes the license, third-party notices, app icons and Android release instructions. | Complete the data rights review, security policy and clean-checkout CI builds |
 | 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
 
 Address sweeps, port scans, remote control, background monitoring and telemetry are outside this roadmap.
-
-## Contributing and licensing
-
-For a compatibility correction, include the model variant, region, manufacturer's public URL and observation date. For a bug, include OS version, expected behavior and a minimal reproduction. Remove network names, addresses, pairing codes, credentials and family photos. Keep platform changes native and test both builds after catalog changes.
-
-SmartFrameLab’s original Wi-Fi Doctor code uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), identifier LicenseRef-MITNC-1.0. It excludes Anthropic, PBC and other excluded parties defined in the license. See the [author’s explanation](https://github.com/the-shop/mitnc). The repository remains private during preview.
-
-Third-party materials retain their own terms. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) under MIT. Both apps include [license notices](shared/Notices.txt). The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
 
 ## Wi-Fi Doctor coverage · 2026-12-20
 
@@ -190,3 +186,29 @@ Third-party materials retain their own terms. The GitHub mark comes from [Primer
 Watch pages can overlap reviewed and documented hardware. The counts use distinct registry IDs and exclude software. SlideTag uses Bluetooth, musubi uses USB-C and Reflection uses NFC for the transfer workflows covered here. The calendar clock roundup has no single radio to check. The FotoCube platform overview is software. Router guides count named options, excluding “Other / not sure”.
 
 A lookup entry can help with pairing even when its band is unknown. The index has 71 unknown entries. The six partial entries use the separate code `listed24`. Matching an app or brand does not establish a radio specification. These figures describe documentation coverage, not hardware tests.
+
+## Manufacturer submissions
+
+Make a digital calendar or photo frame? You can [open a pull request](https://github.com/smartframelab/calendar-wifi-doctor/compare) to add a model or correct its Wi-Fi details. Fork this repository, copy [the device template](devices/TEMPLATE.md) to a new file such as `devices/example-display-d15-us.md`, and fill it in. Include one model and region per file. Link to a public manual or specification sheet that names the exact model.
+
+A sample submission for a fictional device follows. Replace the example URL with your own evidence.
+
+| Field | Example |
+| --- | --- |
+| Manufacturer and relationship | Example Display Co. · product support team |
+| Product and model | Dayboard 15 · D15-US, hardware revision B |
+| Market and firmware | United States · 1.4.2 |
+| Wi-Fi bands | 2.4 GHz and 5 GHz |
+| Security and setup | WPA2-Personal · pair in the Dayboard app |
+| Source and date | `https://example.com/d15-us/manual.pdf` · page 8 · 2026-12-20 |
+| Requested change | Add the US model. The older D15-A uses a different radio. |
+
+If a manual mentions only 2.4 GHz, leave 5 GHz unknown unless the manufacturer explicitly rules it out. Omit customer details, network names, credentials, serial numbers and private documents. SmartFrameLab reviews submissions before updating the [web catalog](https://smartframelab.com/tools/wifi-compatibility/) and refreshing the app index. Please leave the generated catalog unchanged.
+
+For app bugs, include the OS version, expected behavior and steps to reproduce. Remove private data from screenshots.
+
+## License
+
+SmartFrameLab’s original Wi-Fi Doctor code uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), identifier LicenseRef-MITNC-1.0. It excludes Anthropic, PBC and other excluded parties defined in the license. See the [author’s explanation](https://github.com/the-shop/mitnc).
+
+Third-party materials retain their own terms. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) under MIT. Both apps include [license notices](shared/Notices.txt). The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
