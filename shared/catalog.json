@@ -1,0 +1,630 @@
+{
+  "version": 2,
+  "checked": "December 20, 2026",
+  "devices": [
+    {
+      "name": "Aura Aspen",
+      "band": "dual"
+    },
+    {
+      "name": "Aura Carver",
+      "band": "single"
+    },
+    {
+      "name": "Aura Carver Mat",
+      "band": "single"
+    },
+    {
+      "name": "Aura Ink",
+      "band": "dual"
+    },
+    {
+      "name": "Aura Parker",
+      "band": "single"
+    },
+    {
+      "name": "Aura Walden",
+      "band": "dual"
+    },
+    {
+      "name": "Cozyla Calendar+",
+      "band": "dual"
+    },
+    {
+      "name": "Cozyla Calendar+ Go",
+      "band": "dual"
+    },
+    {
+      "name": "Cozyla Calendar+ SE",
+      "band": "dual"
+    },
+    {
+      "name": "Cozyla Calendar+ 2",
+      "band": "dual"
+    },
+    {
+      "name": "Cozyla Calendar Max Go",
+      "band": "dual"
+    },
+    {
+      "name": "Pix-Star LUX 10",
+      "band": "dual"
+    },
+    {
+      "name": "Pix-Star LUX 15",
+      "band": "dual"
+    },
+    {
+      "name": "Skylight Calendar 2 (15″)",
+      "band": "unknown"
+    },
+    {
+      "name": "Acpouw 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Aimuonos 15.6-inch Smart Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Aiprotablet 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Airzeen DC01 · 15.6-inch calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Airzeen DC02 · 10.1-inch calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Akimart 15.6-inch Smart Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Akimart DC211 · 21.5-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Aluratek AEINK13F",
+      "band": "unknown"
+    },
+    {
+      "name": "Aluratek AWFC10F · 10.1-inch calendar",
+      "band": "dual"
+    },
+    {
+      "name": "Aluratek AWFC15F eCalendar",
+      "band": "dual"
+    },
+    {
+      "name": "Aluratek AWFC21F · 21.5-inch calendar",
+      "band": "dual"
+    },
+    {
+      "name": "Amazon Alexa Photo Frame · 10.1-inch",
+      "band": "unknown"
+    },
+    {
+      "name": "Anko 15.6-inch Digital Family Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Anyuse DCF1601 · 16-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Apolosign Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "BIGASUO 101C · 10.1-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Boyuevi X200 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Bozztek CPF1018 · 10.1-inch Calendar Frame",
+      "band": "unknown"
+    },
+    {
+      "name": "Bozztek CPF1568 · 15.6-inch Calendar Frame",
+      "band": "unknown"
+    },
+    {
+      "name": "Bozztek CPF2708 · 27-inch Calendar Frame",
+      "band": "dual"
+    },
+    {
+      "name": "BQQJDD 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "BRESSER MeteoPix Touch 10.1 · 16411",
+      "band": "unknown"
+    },
+    {
+      "name": "BSIMB CL156W · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Buddee 15.6-inch Digital Calendar · 6063899",
+      "band": "unknown"
+    },
+    {
+      "name": "Canupdog 15.6-inch Smart WiFi Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Cotoala 21.5-inch Smart Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Cotoala 27.0-inch Smart Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Cozyla Routie",
+      "band": "unknown"
+    },
+    {
+      "name": "DAKboard Display",
+      "band": "unknown"
+    },
+    {
+      "name": "Denver PFF-1018 · 10.1-inch Frameo frame",
+      "band": "single"
+    },
+    {
+      "name": "Denver PFF-1034 · 10.1-inch Frameo frame",
+      "band": "unknown"
+    },
+    {
+      "name": "Denver PFF-1543LW · Light Wood · 15.6-inch",
+      "band": "single"
+    },
+    {
+      "name": "Divoom Times Frame · 10.1-inch 64GB",
+      "band": "unknown"
+    },
+    {
+      "name": "DMD Collective 10.1-inch Smart Digital Family Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "DMD Collective 15.6-inch Smart Digital Family Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Dragon Touch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "DXMART 10.1-inch Digital Calendar · LED reminder",
+      "band": "unknown"
+    },
+    {
+      "name": "EHFiDC M5 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "EKASN TP15 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "FamilyWall Home Hub 16″",
+      "band": "unknown"
+    },
+    {
+      "name": "FotoStream HNTECH014 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Fraimic Standard Canvas",
+      "band": "unknown"
+    },
+    {
+      "name": "Frameflow C100 · 10.1-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "FULLJA C27H1 · 27-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "FYIVRBS HN-DC1560 · Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Hearth Display",
+      "band": "dual"
+    },
+    {
+      "name": "HGFRTEE B156-SZF06L6 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "HOMELife Technology Lifeframe · 10.1-inch Classic Black",
+      "band": "unknown"
+    },
+    {
+      "name": "Homture Magic Frame",
+      "band": "unknown"
+    },
+    {
+      "name": "HONGSAMDE 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "iLoop 10.1-inch Digital Calendar · 32GB",
+      "band": "unknown"
+    },
+    {
+      "name": "iLoop 15.6-inch Calendar Pro",
+      "band": "unknown"
+    },
+    {
+      "name": "iLoop 15.6-inch Digital Calendar · 32GB",
+      "band": "unknown"
+    },
+    {
+      "name": "Ingnok YNC2W · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "INKBIRD 15.6-inch Smart Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Inkboard Inku Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "InkPoster Affresco 13.3",
+      "band": "dual"
+    },
+    {
+      "name": "Insta360 Toast · 3.7-inch",
+      "band": "dual"
+    },
+    {
+      "name": "KODAK 109v · US 64GB listing",
+      "band": "dual"
+    },
+    {
+      "name": "Kritem 101 · 10.1-inch Scheduler Frame",
+      "band": "unknown"
+    },
+    {
+      "name": "Laser AO-156TDC-544 · 15.6-inch Digital Calendar",
+      "band": "single"
+    },
+    {
+      "name": "LeaderHub C16G0 · Digital Wall Planner",
+      "band": "unknown"
+    },
+    {
+      "name": "LivElect 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "LOOFII C-2 · 10.1-inch calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Mezed 10.1-inch Calendar Photo Frame",
+      "band": "unknown"
+    },
+    {
+      "name": "Momnt 15.6-inch Glass-Touch Calendar · 6063898",
+      "band": "unknown"
+    },
+    {
+      "name": "Moonka 10.1-inch Digital Calendar · LED reminder",
+      "band": "unknown"
+    },
+    {
+      "name": "MQQC 156C · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "myFirst Frame Clario",
+      "band": "unknown"
+    },
+    {
+      "name": "Nestify App & Family Hub",
+      "band": "unknown"
+    },
+    {
+      "name": "NETTIPS S156 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Nixplay Modern 10.1-inch W10K",
+      "band": "unknown"
+    },
+    {
+      "name": "Nori Family Hub 15.6″",
+      "band": "unknown"
+    },
+    {
+      "name": "Pastigio M15R3 Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Pexar by Lexar 2K 11-inch PX-110 · Frameo version",
+      "band": "unknown"
+    },
+    {
+      "name": "Pora&Co 10.1-inch FotoCube Premium",
+      "band": "unknown"
+    },
+    {
+      "name": "Pora&Co 15.6-inch FotoCube Premium",
+      "band": "unknown"
+    },
+    {
+      "name": "Serify SY-15IN · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Skylight Buddy",
+      "band": "unknown"
+    },
+    {
+      "name": "SRI HOME Orca 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "SRI HOME Orca 21.5-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "TABWEE P15 · 15.6-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "TRMNL Frame · 31.5-inch Spectra 6",
+      "band": "dual"
+    },
+    {
+      "name": "TUTT 15.6-inch Smart Digital Calendar Pro",
+      "band": "unknown"
+    },
+    {
+      "name": "TUTT 21.5-inch Digital Calendar · 32GB",
+      "band": "unknown"
+    },
+    {
+      "name": "TUTT 32-inch wall-mounted digital calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Volkano Agenda VK-5152-WT · 15.6-inch Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Vyrolinia MCB101 · 10.1-inch Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Westsee 15.6-inch Digital Calendar (X200)",
+      "band": "unknown"
+    },
+    {
+      "name": "Winnovo Digital Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Yahyah Portrait",
+      "band": "unknown"
+    },
+    {
+      "name": "YENOCK 10.1-inch Whale Framely Calendar",
+      "band": "unknown"
+    },
+    {
+      "name": "Zenframe Display",
+      "band": "unknown"
+    }
+  ],
+  "routers": [
+    {
+      "name": "Other / not sure"
+    },
+    {
+      "name": "eero"
+    },
+    {
+      "name": "Google Nest Wifi"
+    },
+    {
+      "name": "TP-Link Deco"
+    },
+    {
+      "name": "ASUS"
+    },
+    {
+      "name": "NETGEAR Orbi"
+    },
+    {
+      "name": "Xfinity"
+    },
+    {
+      "name": "AT&T"
+    },
+    {
+      "name": "Verizon CR1000A"
+    },
+    {
+      "name": "TP-Link Archer"
+    },
+    {
+      "name": "UniFi"
+    },
+    {
+      "name": "Linksys Smart WiFi"
+    },
+    {
+      "name": "BT Smart Hub 2 / 3"
+    },
+    {
+      "name": "Virgin Media Hub"
+    },
+    {
+      "name": "Vodafone UK"
+    },
+    {
+      "name": "FRITZ!Box 7590"
+    },
+    {
+      "name": "Telekom Speedport Smart"
+    },
+    {
+      "name": "Vodafone Station"
+    },
+    {
+      "name": "Orange Livebox"
+    },
+    {
+      "name": "SFR Box 8 / 10"
+    },
+    {
+      "name": "Freebox"
+    },
+    {
+      "name": "Ziggo SmartWifi (black modem)"
+    },
+    {
+      "name": "TIM HUB"
+    },
+    {
+      "name": "Movistar Smart WiFi"
+    },
+    {
+      "name": "Telenor WiFi Ruter"
+    },
+    {
+      "name": "Telenet"
+    },
+    {
+      "name": "Rogers Xfinity Gateway Gen 3"
+    },
+    {
+      "name": "Bell Home Hub / Giga Hub"
+    },
+    {
+      "name": "TELUS SmartHome+"
+    },
+    {
+      "name": "Vidéotron Helix"
+    },
+    {
+      "name": "Telstra Smart Modem Gen 4"
+    },
+    {
+      "name": "Optus Ultra WiFi Gen 2 LTE"
+    },
+    {
+      "name": "Spark Smart Modem"
+    },
+    {
+      "name": "Starlink"
+    },
+    {
+      "name": "Buffalo AirStation"
+    },
+    {
+      "name": "T-Mobile Home Internet"
+    }
+  ],
+  "stages": [
+    {
+      "name": "Home Wi-Fi",
+      "tip": "Retry once in the usual spot. Check whether activation finishes or a new photo or event arrives."
+    },
+    {
+      "name": "Cellular hotspot",
+      "tip": "Use a second phone with cellular data and a protected hotspot. Keep the frame in place and retry the same task. Updates may use mobile data."
+    },
+    {
+      "name": "Back on home Wi-Fi",
+      "tip": "Reconnect the display to your router and turn the hotspot off. Send a new item over cellular data and check the display for that exact item."
+    }
+  ],
+  "outcomes": [
+    "Not checked",
+    "Worked",
+    "Failed",
+    "Intermittent"
+  ],
+  "results": {
+    "100": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "101": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "102": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "103": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "110": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "111": "Both home checks worked. Repeat tomorrow before relying on unattended delivery.",
+    "112": "The hotspot worked and the home retry failed. Compare supported bands, access restrictions and device pauses on the router.",
+    "113": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "120": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "121": "Both home checks worked. Repeat tomorrow before relying on unattended delivery.",
+    "122": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "123": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "130": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "131": "Both home checks worked. Repeat tomorrow before relying on unattended delivery.",
+    "132": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "133": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "200": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "201": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "202": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "203": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "210": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "211": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "212": "The hotspot worked and the home retry failed. Compare supported bands, access restrictions and device pauses on the router.",
+    "213": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "220": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "221": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "222": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "223": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "230": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "231": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "232": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "233": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "300": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "301": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "302": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "303": "Try the same task on a cellular hotspot. Keep one phone free for the setup app.",
+    "310": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "311": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "312": "The hotspot worked and the home retry failed. Compare supported bands, access restrictions and device pauses on the router.",
+    "313": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "320": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "321": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "322": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "323": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "330": "Switch back to home Wi-Fi. Check a fresh delivery before the helper leaves.",
+    "331": "Home delivery recovered. Note any update during setup and repeat tomorrow. This sequence alone cannot identify what changed.",
+    "332": "Neither route worked reliably at the end. Save the error, time and firmware version for the maker. Check account activation before resetting the display.",
+    "333": "Delivery still drops out at home. Compare the same task near the router and at the usual shelf. Check for scheduled pauses.",
+    "000": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "001": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "002": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "003": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "010": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "011": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "012": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "013": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "020": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "021": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "022": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "023": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "030": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "031": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "032": "Start with home Wi-Fi. Record what the display does, even if your phone is online.",
+    "033": "Start with home Wi-Fi. Record what the display does, even if your phone is online."
+  }
+}

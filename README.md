@@ -1,0 +1,114 @@
+# Calendar Wi-Fi Doctor
+
+**Your calendar works on a hotspot. Why does it fail at home?** Check the phone beside the display, look up the model and repeat one delivery on both networks. Share the results with the person who can help.
+
+[SmartFrameLab](https://smartframelab.com/) · [Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot guide](https://smartframelab.com/guides/digital-frame-wifi-hotspot/) · [Build locally](#build-locally) · [Roadmap](#roadmap)
+
+<p align="center">
+  <img src="docs/screenshots/ios-check.webp" width="26%" alt="iOS Check screen showing the phone connected to Wi-Fi and the Run Wi-Fi check button">
+  &nbsp;
+  <img src="docs/screenshots/android-devices.webp" width="32%" alt="Android Devices search with single-band and dual-band Aura models in dark mode">
+  &nbsp;
+  <img src="docs/screenshots/android-hotspot.webp" width="32%" alt="Android Hotspot screen for Aura Carver with links to the model details and router guide">
+</p>
+
+*From left to right — the iOS phone check, Android model lookup and Android hotspot comparison. Captured on simulators.*
+
+**Developer preview 0.1.0** · iOS 17+ and Android 8+ · Private repository
+
+## Try a home and hotspot comparison
+
+1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
+2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
+3. In **Hotspot**, try the same action at the same location on home Wi-Fi, a second phone's protected cellular hotspot, then home Wi-Fi again. Turn the hotspot off and send a fresh photo or calendar event. Record each outcome manually. Changing the model clears the three answers.
+4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
+5. In **Settings**, choose System, Light or Dark. Saving the latest completed phone summary is optional and off by default. Turning it off clears the saved summary.
+
+## What's native
+
+| Capability | iOS 17+ | Android 8+ |
+| --- | --- | --- |
+| Interface | SwiftUI TabView, NavigationStack, searchable list, Form, Charts | Kotlin, Jetpack Compose Material 3, NavigationBar, search field, menus, Switch |
+| Phone route | Network.framework path monitor, IPv4/IPv6 availability and Low Data Mode | ConnectivityManager default network callback, Android validation and sign-in indication, Wi-Fi settings shortcut |
+| Radio | No inferred frequency or signal | Frequency, band guidance and RSSI when Android 12+ exposes WifiInfo |
+| Site check | Ephemeral URLSession, cellular disabled | Requests bound to the selected active Wi-Fi Network |
+| Sharing | ShareLink | ACTION_SEND chooser |
+
+**On the phone** — model search, band labels, the phone check, hotspot comparison, reports, sharing and settings use native controls. The index and comparison work offline. The six-request check needs a network connection. VPNs can obscure the active route.
+
+**On SmartFrameLab** — model notes, source links, regional filters and router instructions open in a dismissible sheet using WKWebView on iOS and Android WebView on Android. Close it to continue the same comparison. If the site is unavailable, retry later. The apps do not bundle copies of those guides.
+
+## How the check works
+
+A tap starts six sequential HTTPS GETs to [the website check file](https://smartframelab.com/wifi-check.txt). Only HTTP 200 responses with the expected smartframelab-wifi-ok body count. iOS uses a three-second resource timeout. Android uses three-second connect and read timeouts. The chart uses successful timings, with gaps for missing replies. The median uses the middle successful value or the integer mean of the middle pair. HTTP timing includes service latency and can include connection setup. It cannot measure radio quality, ISP speed or a display's activation latency. A site outage or missing check file can also produce zero replies.
+
+No account, analytics SDK, discovery, location request, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
+
+## Build locally
+
+- iOS. Open ios/WifiDoctor.xcodeproj in Xcode, select WifiDoctor and an iOS 17+ simulator. Configure your own signing team for a physical device.
+- Android. Open android/ in Android Studio with SDK 36, a compatible bundled JDK and Gradle wrapper support. Set ANDROID_HOME or local.properties. The first build needs access to the Gradle, Google and Maven repositories.
+- The catalog ships in both binaries. No website checkout, API keys or Node runtime are required for app builds.
+
+~~~sh
+xcodebuild -project ios/WifiDoctor.xcodeproj -scheme WifiDoctor -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+(cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest)
+xcrun swiftc ios/WifiDoctor/Doctor.swift scripts/ProbeTests.swift -o /tmp/wifi-doctor-tests
+/tmp/wifi-doctor-tests
+node scripts/test.mjs
+~~~
+
+The Swift command-line tests run on macOS. Both native suites cover response validation and median timing with missing replies. Node checks the offline schema, all 64 result combinations and query encoding. None of these tests needs a live router.
+
+## Data and web links
+
+The [offline index](shared/catalog.json) is derived from SmartFrameLab. Schema 2 limits device records to names and band classifications, and router records to names. It also includes the check date and basic three-step comparison rules. [Open an Aura Carver lookup](https://smartframelab.com/tools/wifi-compatibility/?q=Aura%20Carver) to see how the model link works.
+
+Maintainers with a trusted SmartFrameLab website checkout can run the following using Node 22.18+ with TypeScript stripping enabled. The exporter executes those local modules. Review changes to claims, dates, URLs and results before bundling. Updated index entries ship with the next app build. The website can update detailed guidance independently.
+
+~~~sh
+node scripts/refresh.mjs /path/to/web-checkout
+node scripts/test.mjs
+git diff -- shared/catalog.json
+~~~
+
+## Roadmap
+
+**Status on December 20, 2026** · The first preview runs on both simulators. The next milestone is repeatable network testing.
+
+| Milestone | Progress | What remains |
+| --- | --- | --- |
+| 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
+| 0.2 Reliable results | **In progress** · Both native test suites cover invalid responses, missing replies and median calculations. Redirects are disabled. | Exercise timeouts, captive portals, offline starts and network changes during a run |
+| 0.3 Field checks | **Planned** | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
+| 0.4 Accessibility and languages | **Planned** | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
+| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
+| 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
+| 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
+
+Network scanning, remote control, background monitoring and telemetry are outside this roadmap.
+
+## Contributing and licensing
+
+For a compatibility correction, include the model variant, region, manufacturer's public URL and observation date. For a bug, include OS version, expected behavior and a minimal reproduction. Remove network names, addresses, pairing codes, credentials and family photos. Keep platform changes native and test both builds after catalog changes.
+
+MIT is proposed for original code. No license has been granted yet. Third-party descriptions and links require separate review. The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
+
+## Wi-Fi Doctor coverage · 2026-12-20
+
+[Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot walkthrough](https://smartframelab.com/guides/digital-frame-wifi-hotspot/)
+
+| Scope | Coverage |
+| --- | ---: |
+| Hardware and category records represented in lookup | 98/102 (96.1%) |
+| Review profiles | 14/14 |
+| Documented devices | 65/65 |
+| Additional Watch records | 19/23 |
+| Searchable display entries, including individual variants | 107 |
+| Band classification | 25/107 (23.4%) · 6 single, 19 dual |
+| Router and provider names | 35 |
+| Markets in the SmartFrameLab web catalog | 13 |
+
+Watch pages can overlap reviewed and documented hardware. The counts use distinct registry IDs and exclude software. SlideTag uses Bluetooth, musubi uses USB-C and Reflection uses NFC for the transfer workflows covered here. The calendar clock roundup has no single radio to check. The FotoCube platform overview is software. Router guides count named options, excluding “Other / not sure”.
+
+A lookup entry can help with pairing even when its band is unknown. The 82 unclassified entries include models that mention 2.4 GHz without ruling out 5 GHz. Matching an app or brand does not establish a radio specification. These figures describe documentation coverage, not hardware tests.

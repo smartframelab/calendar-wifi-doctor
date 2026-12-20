@@ -1,0 +1,457 @@
+package com.smartframelab.wifidoctor
+
+import android.app.Application
+import android.webkit.*
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import android.content.*
+import android.net.*
+import android.net.wifi.WifiInfo
+import android.os.*
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.*
+import kotlinx.coroutines.*
+import org.json.*
+import java.net.HttpURLConnection
+import java.text.DateFormat
+import java.util.Date
+
+private const val WEB = "https://smartframelab.com/tools/wifi-compatibility/"
+private const val CHECK = "https://smartframelab.com/wifi-check.txt"
+
+class MainActivity : ComponentActivity() {
+    private val state by viewModels<Doctor>()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { App(state) }
+    }
+    override fun onResume() {
+        super.onResume()
+        state.refresh()
+    }
+    override fun onStop() {
+        if (!isChangingConfigurations && state.running) state.stop()
+        super.onStop()
+    }
+}
+
+class Doctor(app: Application) : AndroidViewModel(app) {
+    val prefs = app.getSharedPreferences("doctor", Context.MODE_PRIVATE)
+    val data = JSONObject(app.assets.open("catalog.json").bufferedReader().use { it.readText() })
+    val devices = data.getJSONArray("devices")
+    val stages = data.getJSONArray("stages")
+    val routers = data.getJSONArray("routers")
+    val outcomes = data.getJSONArray("outcomes")
+    var index by mutableIntStateOf(-1)
+    var router by mutableIntStateOf(0)
+    val model get() = devices.optJSONObject(index)
+    val web get() = model?.let { WEB + "?q=" + Uri.encode(it.getString("name")) } ?: WEB
+    var answers by mutableStateOf(listOf(0,0,0))
+    val advice get() = data.getJSONObject("results").getString(answers.joinToString(""))
+    var tab by mutableIntStateOf(0)
+    var query by mutableStateOf("")
+    var theme by mutableIntStateOf(prefs.getInt("theme",0))
+    var save by mutableStateOf(prefs.getBoolean("save",false))
+    var last by mutableStateOf(prefs.getString("last","").orEmpty())
+    var running by mutableStateOf(false)
+    var samples by mutableStateOf(emptyList<Int?>())
+    val median: Int? get() = ProbeResult.median(samples)
+    val summary get() = if (samples.isEmpty()) "No phone check recorded" else
+        samples.filterNotNull().size.toString()+" of "+samples.size+" replies · "+(median?.let { "$it ms median" } ?: "No verified reply")
+    val report get() = buildList {
+        add("Wi-Fi Doctor")
+        add(model?.getString("name") ?: "Display unspecified")
+        add("Phone check: $summary")
+        answers.forEachIndexed { i, answer -> add(stages.getJSONObject(i).getString("name")+" · "+outcomes.getString(answer)) }
+        add(advice)
+        add(web)
+    }.joinToString("\n\n")
+
+    private val manager = app.getSystemService(ConnectivityManager::class.java)
+    private var network: Network? = null
+    private var job: Job? = null
+    var connected by mutableStateOf(false)
+    var status by mutableStateOf("Unavailable")
+    var band by mutableStateOf("")
+    var radio by mutableStateOf("")
+    private val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onLost(network: Network) = refresh()
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = refresh()
+    }
+    init { manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper())) }
+    override fun onCleared() { manager.unregisterNetworkCallback(callback) }
+
+    fun refresh() {
+        val active = manager.activeNetwork
+        val caps = manager.getNetworkCapabilities(active)
+        val wifi = active?.takeIf { caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        if (network != wifi) stop()
+        network = wifi
+        connected = wifi != null
+        status = when {
+            wifi == null || caps == null -> "No active Wi-Fi path"
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) -> "Sign in required"
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "Internet validated"
+            else -> "Internet unconfirmed"
+        }
+        val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo else null
+        band = when (info?.frequency ?: 0) {
+            in 2400..2500 -> "2.4 GHz"
+            in 4900..5895 -> "5 GHz"
+            in 5925..7125 -> "6 GHz"
+            else -> ""
+        }
+        radio = listOfNotNull(info?.frequency?.takeIf { it > 0 }?.let { "$it MHz" },
+            info?.rssi?.takeIf { it in -126..-1 }?.let { "$it dBm" }).joinToString(" · ")
+    }
+    fun stop() {
+        job?.cancel()
+        running = false
+        samples = emptyList()
+    }
+    fun start() {
+        refresh()
+        val route = network ?: return
+        stop()
+        running = true
+        job = viewModelScope.launch {
+            repeat(6) {
+                val ms = withContext(Dispatchers.IO) { probe(route) }
+                ensureActive()
+                samples = samples + listOf(ms)
+            }
+            running = false
+            if (save) {
+                last = DateFormat.getDateTimeInstance().format(Date())+" · "+summary
+                prefs.edit().putString("last",last).apply()
+            }
+        }
+    }
+    private fun probe(route: Network): Int? = runCatching {
+        val start = SystemClock.elapsedRealtime()
+        val conn = route.openConnection(java.net.URL(CHECK)) as HttpURLConnection
+        try {
+            conn.connectTimeout = 3000
+            conn.readTimeout = 3000
+            conn.useCaches = false
+            conn.instanceFollowRedirects = false
+            if (conn.responseCode == 200 && conn.inputStream.use { ProbeResult.accepts(conn.responseCode, it) })
+                (SystemClock.elapsedRealtime()-start).toInt() else null
+        } finally { conn.disconnect() }
+    }.getOrNull()
+}
+
+@Composable private fun App(d: Doctor) {
+    val dark = d.theme == 2 || (d.theme == 0 && isSystemInDarkTheme())
+    val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF121214))
+        else lightColorScheme(primary=Color(0xFFCC0018),background=Color.White,surface=Color.White)
+    val view = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        val window = (view.context as? ComponentActivity)?.window
+        if (window != null) {
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window,view)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = !dark
+        }
+    }
+    val names = listOf("Check","Devices","Hotspot","Report","Settings")
+    val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Refresh,Icons.Default.List,Icons.Default.Settings)
+    MaterialTheme(colorScheme=colors) {
+        Scaffold(bottomBar={
+            NavigationBar(containerColor=colors.surface) {
+                names.forEachIndexed { i,name ->
+                    NavigationBarItem(d.tab==i,{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1) },
+                        colors=NavigationBarItemDefaults.colors(selectedIconColor=colors.primary,selectedTextColor=colors.primary,indicatorColor=colors.primary.copy(alpha=.09f)))
+                }
+            }
+        }) { insets ->
+            key(d.tab) {
+                Column(Modifier.padding(insets).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+                    .padding(horizontal=24.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                    if (d.tab == 0) LabSignature()
+                    Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                    val context = LocalContext.current
+                    when(d.tab) {
+                        0 -> Check(d)
+                        1 -> Devices(d)
+                        2 -> Hotspot(d)
+                        3 -> {
+                            Text(d.report)
+                            Button({
+                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
+                                context.startActivity(Intent.createChooser(send,null))
+                            },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  Share report") }
+                            if(d.save && d.last.isNotEmpty()) { Heading("Last saved phone check"); Text(d.last) }
+                        }
+                        4 -> Settings(d)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Heading(text:String) = Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+// Same geometry as SmartFrameLab /brand/icon.svg, with extra weight at small sizes.
+@Composable private fun LabSignature() {
+    val context = LocalContext.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Open SmartFrameLab website") {
+            openLink(context, "https://smartframelab.com/")
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Canvas(Modifier.size(25.dp)) {
+            val unit = size.width / 150f
+            val frames = androidx.compose.ui.graphics.Path().apply {
+                moveTo(8*unit,108*unit)
+                lineTo(8*unit,8*unit)
+                lineTo(108*unit,8*unit)
+                moveTo(42*unit,42*unit)
+                lineTo(142*unit,42*unit)
+                lineTo(142*unit,142*unit)
+                lineTo(42*unit,142*unit)
+            }
+            drawPath(frames, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 5*unit, cap = androidx.compose.ui.graphics.StrokeCap.Square))
+            drawRect(Color(0xFFD84A3A), androidx.compose.ui.geometry.Offset(127*unit,127*unit),
+                androidx.compose.ui.geometry.Size(15*unit,15*unit))
+        }
+        Text("SMARTFRAMELAB", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+    }
+}
+
+private fun openLink(context: Context, url: String) {
+    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(context,"No browser available",0).show() }
+}
+
+@Composable private fun Link(text:String,url:String) {
+    val context = LocalContext.current
+    TextButton({ openLink(context, url) }) { Text("$text ↗") }
+}
+
+@Composable private fun Check(d:Doctor) {
+    val accent = MaterialTheme.colorScheme.primary
+    TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(166.dp).background(accent.copy(alpha=.065f),CircleShape),contentAlignment=Alignment.Center) {
+            when {
+                d.running -> CircularProgressIndicator()
+                d.median != null -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(d.median.toString(),fontSize=48.sp,fontWeight=FontWeight.SemiBold)
+                    Text("ms")
+                }
+                else -> Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(74.dp),tint=accent)
+            }
+        }
+        Heading(when {
+            d.running -> "Checking Wi-Fi…"
+            !d.connected -> "Connect to Wi-Fi to begin"
+            d.samples.isEmpty() -> "Ready to check"
+            d.median == null -> "Site check failed"
+            else -> "Median response"
+        })
+        if(d.samples.isNotEmpty()) Text(d.summary)
+        val max = d.samples.filterNotNull().maxOrNull() ?: 0
+        if(max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
+            d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
+        }
+    }
+    Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected) {
+        Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
+    }
+    Text("Six HTTPS requests to SmartFrameLab check this phone. A missing reply can also mean the site is unavailable.",style=MaterialTheme.typography.bodyMedium)
+    Heading("Android · "+d.status)
+    if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
+    val supported = d.model?.optString("band")
+    if ((supported=="single" && d.band=="5 GHz") ||
+        (supported in listOf("single","dual") && d.band=="6 GHz")) {
+        Text("This phone uses "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
+    }
+    val context = LocalContext.current
+    TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
+    TextButton({ d.tab=2 }) { Text("Compare with a hotspot →") }
+}
+
+private fun JSONObject.bands() = when(getString("band")) {
+    "single" -> "2.4 GHz only"
+    "dual" -> "2.4 and 5 GHz"
+    else -> "Check model variant"
+}
+
+@Composable private fun Devices(d:Doctor) {
+    TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
+        shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
+            focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
+    Text("Compatibility · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
+    val matches = (0 until d.devices.length()).filter { d.devices.getJSONObject(it).getString("name").contains(d.query.trim(),true) }
+    if(matches.isEmpty()) Text("Try the brand name or check your model number.")
+    matches.forEach { i ->
+        val device = d.devices.getJSONObject(i)
+        ListItem({ Heading(device.getString("name")) },Modifier.clickable {
+            if(d.index!=i) d.answers=listOf(0,0,0)
+            d.index=i
+            d.query=""
+            d.tab=2
+        },supportingContent={ Text(device.bands()) }, trailingContent={ if(d.index==i) Icon(Icons.Default.Check,null) })
+    }
+}
+
+@Composable private fun Choice(items:List<String>,index:Int,onPick:(Int)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton({ open=true }) { Text(items[index]); Icon(Icons.Default.ArrowDropDown,null) }
+        DropdownMenu(open,{open=false}) {
+            items.forEachIndexed { i,item -> DropdownMenuItem({Text(item)},{open=false;onPick(i)}) }
+        }
+    }
+}
+
+@Composable private fun Hotspot(d:Doctor) {
+    TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
+    d.model?.let { model ->
+        Heading(model.bands())
+        DetailLink("View model details", d.web)
+    }
+    Heading("Router")
+    Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){d.router=it}
+    DetailLink("View router guide", WEB, d.routers.getJSONObject(d.router).getString("name"))
+    repeat(3) { i ->
+        val stage = d.stages.getJSONObject(i)
+        Heading(stage.getString("name"))
+        Text(stage.getString("tip"))
+        Choice(List(4){d.outcomes.getString(it)},d.answers[i]) { value ->
+            d.answers=d.answers.toMutableList().apply { set(i,value) }
+        }
+    }
+    Heading(d.advice)
+    Button({ d.tab=3 }) { Text("Preview report") }
+    TextButton({ d.answers=listOf(0,0,0) }) { Text("Clear answers") }
+}
+
+@Composable private fun Settings(d:Doctor) {
+    Heading("Appearance")
+    Choice(listOf("System","Light","Dark"),d.theme) { d.theme=it;d.prefs.edit().putInt("theme",it).apply() }
+    Heading("Privacy")
+    Row(verticalAlignment=Alignment.CenterVertically) {
+        Text("Remember last phone check",Modifier.weight(1f))
+        Switch(d.save,{ enabled ->
+            d.save=enabled
+            if(!enabled) d.last=""
+            d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).apply()
+        },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
+    }
+    Text("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports.")
+    Heading("About")
+    LabSignature()
+    Text("Wi-Fi Doctor · 0.1.0")
+    DetailLink("SmartFrameLab web tool",d.web)
+    DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Link("GitHub · smartframelab/calendar-wifi-doctor", "https://github.com/smartframelab/calendar-wifi-doctor")
+        Text("Private repository · Access required", style = MaterialTheme.typography.bodySmall)
+    }
+    Text("Built with Kotlin and Jetpack Compose.")
+}
+
+@Composable private fun DetailLink(label: String, url: String, router: String? = null) {
+    var visible by remember { mutableStateOf(false) }
+    TextButton({ visible = true }) { Text(label) }
+    if (!visible) return
+    Dialog(onDismissRequest = { visible = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(.92f), shape = MaterialTheme.shapes.extraLarge) {
+            Column {
+                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(router ?: "SmartFrameLab", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    TextButton({ visible = false }) { Text("Done") }
+                }
+                var failed by remember { mutableStateOf(false) }
+                var loading by remember { mutableStateOf(true) }
+                if (failed) {
+                    Column(Modifier.padding(24.dp)) {
+                        Heading("Guide unavailable")
+                        Text("You can still compare home Wi-Fi and a hotspot in the app.")
+                        TextButton({ loading = true; failed = false }) { Text("Try again") }
+                    }
+                } else {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                WebView(context).apply {
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                    settings.javaScriptEnabled = true
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                                    webViewClient = object : WebViewClient() {
+                                        private var focused = false
+                                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                            val uri = request.url
+                                            if (uri.scheme != "https") return true
+                                            if (uri.host == "smartframelab.com" && uri.port in listOf(-1,443)) return false
+                                            if (request.isForMainFrame) {
+                                                if (request.hasGesture()) openLink(context, uri.toString())
+                                                else failed = true
+                                            }
+                                            return true
+                                        }
+                                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                            if (request.isForMainFrame) failed = true
+                                        }
+                                        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                                            if (request.isForMainFrame) failed = true
+                                        }
+                                        override fun onPageFinished(view: WebView, address: String) {
+                                            loading = false
+                                            if (focused || router == null || !address.startsWith(WEB)) return
+                                            focused = true
+                                            view.evaluateJavascript("""
+                                                (() => {
+                                                  const menu = document.querySelector('#router');
+                                                  const tab = document.querySelector('.tabs [data-go="2"]');
+                                                  if (!menu || !tab) return;
+                                                  tab.click();
+                                                  const option = Array.from(menu.options).find(o => o.text === ${JSONObject.quote(router)});
+                                                  if (option) {
+                                                    menu.value = option.value;
+                                                    menu.dispatchEvent(new Event('change',{bubbles:true}));
+                                                  }
+                                                  document.querySelector('#context')?.scrollIntoView();
+                                                })()
+                                            """.trimIndent(), null)
+                                        }
+                                    }
+                                    loadUrl(url)
+                                }
+                            },
+                            onRelease = { it.webViewClient = WebViewClient(); it.stopLoading(); it.destroy() }
+                        )
+                        if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    }
+                }
+            }
+        }
+    }
+}
