@@ -10,6 +10,7 @@
 		7558021502AB6F741D4D203E /* Doctor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434C4BBA7DD32491FAD17BF1 /* Doctor.swift */; };
 		CC8995691BC4C6C803097DF5 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 62E49EF9EA0FCF292F9CA682 /* Foundation.framework */; };
 		DD4FA800AA65AB922AC5FD52 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A350A02D00696DE9F8AB9CBE /* catalog.json */; };
+		A71FA800AA65AB922AC5FD52 /* Notices.txt in Resources */ = {isa = PBXBuildFile; fileRef = A750A02D00696DE9F8AB9CBE /* Notices.txt */; };
 		DCA10000AA65AB922AC5FD52 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DCA2002D00696DE9F8AB9CBE /* Brand.xcassets */; };
 		F071EA541793E470B5FC3792 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A126BFA3BF79F57335B91F /* App.swift */; };
 /* End PBXBuildFile section */
@@ -20,6 +21,7 @@
 		434C4BBA7DD32491FAD17BF1 /* Doctor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Doctor.swift; sourceTree = "<group>"; };
 		62E49EF9EA0FCF292F9CA682 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		A350A02D00696DE9F8AB9CBE /* catalog.json */ = {isa = PBXFileReference; includeInIndex = 1; name = catalog.json; path = ../shared/catalog.json; sourceTree = "<group>"; };
+		A750A02D00696DE9F8AB9CBE /* Notices.txt */ = {isa = PBXFileReference; includeInIndex = 1; name = Notices.txt; path = ../shared/Notices.txt; sourceTree = "<group>"; };
 		DCA2002D00696DE9F8AB9CBE /* Brand.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -58,6 +60,7 @@
 				2056429FAF304D5E9FDE51E2 /* Frameworks */,
 				F485C6F922955A020F54F9C4 /* WifiDoctor */,
 				A350A02D00696DE9F8AB9CBE /* catalog.json */,
+				A750A02D00696DE9F8AB9CBE /* Notices.txt */,
 				DCA2002D00696DE9F8AB9CBE /* Brand.xcassets */,
 			);
 			sourceTree = "<group>";
@@ -135,6 +138,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DD4FA800AA65AB922AC5FD52 /* catalog.json in Resources */,
+				A71FA800AA65AB922AC5FD52 /* Notices.txt in Resources */,
 				DCA10000AA65AB922AC5FD52 /* Brand.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

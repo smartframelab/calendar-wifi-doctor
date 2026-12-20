@@ -306,47 +306,80 @@ struct Home: View {
     }.buttonStyle(.plain).accessibilityHint(
       "Look for AirPlay and Google Cast on this Wi-Fi network")
   }
+  @State private var notices = false
   var devices: some View {
-    NavigationStack {
-      List {
-        Section {
-          nearbyButton
-          Picker("Display radio", selection: $radioFilter) {
-            Text("All models").tag("")
-            Text("Dual band").tag("dual")
-            Text("2.4 GHz only").tag("single")
-            Text("2.4 GHz listed").tag("listed24")
-            Text("Unspecified").tag("unknown")
-          }
-        }
-        Section("\(matches.count) of \(data.devices.count) models · " + data.checked) {
-          if matches.isEmpty {
-            Button("Clear filters") {
-              search = ""
-              radioFilter = ""
+    let groups = Dictionary(grouping: matches) { String($0.name.prefix(1)).uppercased() }
+    let letters = groups.keys.sorted()
+    return NavigationStack {
+      ScrollViewReader { proxy in
+        List {
+          Section {
+            nearbyButton
+            Picker("Display radio", selection: $radioFilter) {
+              Text("All models").tag("")
+              Text("Dual band").tag("dual")
+              Text("2.4 GHz only").tag("single")
+              Text("2.4 GHz listed").tag("listed24")
+              Text("Unspecified").tag("unknown")
             }
           }
-          ForEach(
-            matches, id: \.name
-          ) { item in
-            Button {
-              if model?.name != item.name { clearComparison() }
-              model = item
-              search = ""
-              tab = 2
-            } label: {
-              HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                  Text(item.name).font(.headline).foregroundStyle(.primary)
-                  Text(item.bands).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if item.name == model?.name { Image(systemName: "checkmark") }
-              }.padding(.vertical, 7)
-            }.buttonStyle(.plain).listRowSeparator(.hidden)
+          Section("\(matches.count) of \(data.devices.count) models · " + data.checked) {
+            if matches.isEmpty {
+              Button("Clear filters") {
+                search = ""
+                radioFilter = ""
+              }
+            }
           }
-        }
-      }.listStyle(.insetGrouped).navigationTitle("Devices").searchable(
+          ForEach(letters, id: \.self) { letter in
+            Section {
+              Text(letter).font(.headline).id(letter)
+              ForEach(
+                (groups[letter] ?? []).sorted {
+                  $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+                }, id: \.name
+              ) { item in
+                Button {
+                  if model?.name != item.name { clearComparison() }
+                  model = item
+                  search = ""
+                  tab = 2
+                } label: {
+                  HStack {
+                    VStack(alignment: .leading, spacing: 6) {
+                      Text(item.name).font(.headline).foregroundStyle(.primary)
+                      Text(item.bands).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if item.name == model?.name { Image(systemName: "checkmark") }
+                  }.padding(.vertical, 7)
+                }.buttonStyle(.plain).listRowSeparator(.hidden)
+              }
+            }
+          }
+        }.listStyle(.insetGrouped)
+          .scrollDismissesKeyboard(.immediately)
+          .safeAreaInset(edge: .trailing, spacing: 0) {
+            if letters.count > 1 {
+              GeometryReader { geo in
+                VStack(spacing: 0) {
+                  ForEach(letters, id: \.self) { letter in
+                    Button(letter) { proxy.scrollTo(letter, anchor: .top) }
+                      .font(.caption2.bold()).frame(maxWidth: .infinity, maxHeight: .infinity)
+                  }
+                }.frame(height: geo.size.height).contentShape(Rectangle())
+                  .simultaneousGesture(
+                    DragGesture(minimumDistance: 2).onChanged { gesture in
+                      let index = Int(
+                        gesture.location.y / max(1, geo.size.height) * CGFloat(letters.count))
+                      if letters.indices.contains(index) {
+                        proxy.scrollTo(letters[index], anchor: .top)
+                      }
+                    })
+              }.frame(width: 28)
+            }
+          }
+      }.navigationTitle("Devices").searchable(
         text: $search, prompt: "Brand or model")
     }
   }
@@ -412,15 +445,50 @@ struct Home: View {
 
     }
   }
+  private func projectRow(_ name: String, _ icon: String, _ url: URL) -> some View {
+    Button {
+      detail = Detail(url: url)
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: icon).frame(width: 22).foregroundStyle(.tint)
+        Text(name).fontWeight(.medium)
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+      }.frame(minHeight: 36).contentShape(Rectangle())
+    }.buttonStyle(.plain).listRowSeparator(.hidden)
+  }
   var settings: some View {
     NavigationStack {
       Form {
-        Section("Appearance") {
-          Picker("Theme", selection: $theme) {
-            Text("System").tag(0)
-            Text("Light").tag(1)
-            Text("Dark").tag(2)
-          }.pickerStyle(.segmented)
+        Section("About") {
+          LabSignature()
+          projectRow("Web checker", "globe", web)
+          projectRow(
+            "More projects", "square.grid.2x2",
+            URL(string: "https://smartframelab.com/about/#projects")!)
+          projectRow(
+            "Hotspot guide", "personalhotspot",
+            URL(string: "https://smartframelab.com/guides/digital-frame-wifi-hotspot/")!)
+        }
+        Section {
+          Link(destination: URL(string: "https://github.com/smartframelab/calendar-wifi-doctor")!) {
+            VStack(alignment: .leading, spacing: 10) {
+              HStack(spacing: 12) {
+                Image("GitHubMark").resizable().frame(width: 32, height: 32)
+                VStack(alignment: .leading) {
+                  Text("GitHub · Source & license").font(.headline)
+                  Text("v0.3.0 · Dec 20, 2026").font(.caption)
+                }
+              }
+              HStack {
+                Text("smartframelab/calendar-wifi-doctor").font(.footnote)
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption)
+              }
+              Text("Private preview · Access required").font(.caption).foregroundStyle(.secondary)
+            }.padding(.vertical, 6)
+          }.tint(.primary)
+          Button("MITNC-1.0 · License & notices") { notices = true }.tint(.primary)
         }
         Section("Privacy") {
           Toggle("Keep up to five phone checks", isOn: $save).onChange(of: save) {
@@ -437,31 +505,33 @@ struct Home: View {
             "Local Network access is used when you start discovery. Service names are never saved or shared."
           ).font(.footnote).foregroundStyle(.secondary)
         }
-        Section("About") {
-          LabSignature()
-          LabeledContent(
-            "Wi-Fi Doctor",
-            value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-              ?? "Preview")
-          Button("SmartFrameLab web tool") { detail = Detail(url: web) }
-          Button("SmartFrameLab projects") {
-            detail = Detail(url: URL(string: "https://smartframelab.com/about/#projects")!)
-          }
-          Button("Hotspot guide") {
-            detail = Detail(
-              url: URL(string: "https://smartframelab.com/guides/digital-frame-wifi-hotspot/")!)
-          }
-          Link(destination: URL(string: "https://github.com/smartframelab/calendar-wifi-doctor")!) {
-            VStack(alignment: .leading, spacing: 4) {
-              Label("GitHub", systemImage: "arrow.up.right")
-              Text("smartframelab/calendar-wifi-doctor").font(.footnote)
-              Text("Private repository · Access required").font(.caption).foregroundStyle(
-                .secondary)
+      }.navigationTitle("Settings")
+        .toolbar {
+          ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+              Picker("Theme", selection: $theme) {
+                Text("System").tag(0)
+                Text("Light").tag(1)
+                Text("Dark").tag(2)
+              }
+            } label: {
+              Label("Theme", systemImage: "circle.lefthalf.filled").foregroundStyle(.primary)
             }
           }
-          Text("Built with SwiftUI, Charts and Network.").font(.subheadline)
+        }.sheet(isPresented: $notices) {
+          NavigationStack {
+            ScrollView {
+              if let url = Bundle.main.url(forResource: "Notices", withExtension: "txt"),
+                let contents = try? String(contentsOf: url, encoding: .utf8)
+              {
+                Text(contents).font(.footnote).textSelection(.enabled).padding()
+              } else {
+                Link("MITNC-1.0", destination: URL(string: "https://github.com/the-shop/mitnc")!)
+              }
+            }.navigationTitle("License & notices").navigationBarTitleDisplayMode(.inline)
+              .toolbar { Button("Done") { notices = false } }
+          }
         }
-      }.navigationTitle("Settings")
     }
   }
 }

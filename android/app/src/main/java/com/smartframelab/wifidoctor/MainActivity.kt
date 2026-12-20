@@ -14,6 +14,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -242,10 +247,14 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             }
         }) { insets ->
             key(d.tab) {
-                Column(Modifier.padding(insets).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+                val scroll = rememberScrollState()
+                Column(Modifier.padding(insets).fillMaxSize().then(if(d.tab==1) Modifier else Modifier.verticalScroll(scroll)).imePadding()
                     .padding(horizontal=16.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     if (d.tab == 0) LabSignature()
-                    Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                        if(d.tab==4) ThemeMenu(d)
+                    }
                     val context = LocalContext.current
                     when(d.tab) {
                         0 -> Check(d)
@@ -403,30 +412,65 @@ private fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Devices(d:Doctor) {
-    if(d.connected) Panel { NearbyLink(d) }
-    TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
-    shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
-    focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
-    val options = mapOf("" to "All models","dual" to "Dual band","single" to "2.4 GHz only","listed24" to "2.4 GHz listed","unknown" to "Unspecified")
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        options.forEach { (key,label)-> FilterChip(selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
-    }
     val tokens=d.query.lowercase().split(Regex("[^a-z0-9]+"))
     val matches = (0 until d.devices.length()).filter { index ->
         val device=d.devices.getJSONObject(index)
         val key=device.getString("name").lowercase().filter { it.isLetterOrDigit() }
         (d.filter.isEmpty() || d.filter==device.getString("band")) && tokens.all { key.contains(it) }
     }
-    Text("${matches.size} of ${d.devices.length()} models · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
-    if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text("Clear filters")}
-    matches.forEach { i ->
-        val device = d.devices.getJSONObject(i)
-        ListItem({ Heading(device.getString("name")) },Modifier.clip(RoundedCornerShape(24.dp)).clickable {
-            if(d.index!=i) d.clearComparison()
-            d.index=i
-            d.query=""
-            d.tab=2
-        },supportingContent={ Text(device.bands()) }, trailingContent={ if(d.index==i) Icon(Icons.Default.Check,null) })
+    val groups=matches.sortedBy { d.devices.getJSONObject(it).getString("name").lowercase() }
+        .groupBy { d.devices.getJSONObject(it).getString("name").take(1).uppercase() }
+    val letters=groups.keys.toList()
+    val state=rememberLazyListState()
+    val scope=rememberCoroutineScope()
+    val focus=LocalFocusManager.current
+    LaunchedEffect(d.query,d.filter) { state.scrollToItem(0) }
+    fun jump(letter:String) {
+        focus.clearFocus()
+        val index=1+letters.takeWhile { it!=letter }.sumOf { 1+groups.getValue(it).size }
+        scope.launch { state.scrollToItem(index) }
+    }
+    Row(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f),state=state,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            item {
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
+                    shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
+                    focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
+                    val options = mapOf("" to "All models","dual" to "Dual band","single" to "2.4 GHz only","listed24" to "2.4 GHz listed","unknown" to "Unspecified")
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        options.forEach { (key,label)-> FilterChip(shape=CircleShape,border=null,colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.surface,selectedContainerColor=MaterialTheme.colorScheme.primary,selectedLabelColor=MaterialTheme.colorScheme.onPrimary),selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
+                    }
+                    if(d.connected) NearbyLink(d)
+                    Text("${matches.size} of ${d.devices.length()} models · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
+                    if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text("Clear filters")}
+                }
+            }
+            groups.forEach { (letter,rows) ->
+                item(key=letter) { Heading(letter) }
+                items(rows,key={ it }) { i ->
+                    val device = d.devices.getJSONObject(i)
+                    ListItem({ Heading(device.getString("name")) },Modifier.clip(RoundedCornerShape(24.dp)).clickable {
+                        if(d.index!=i) d.clearComparison()
+                        d.index=i
+                        d.query=""
+                        d.tab=2
+                    },supportingContent={ Text(device.bands()) }, trailingContent={ if(d.index==i) Icon(Icons.Default.Check,null) })
+                }
+            }
+        }
+        if(letters.size>1) Column(Modifier.width(32.dp).fillMaxHeight().pointerInput(letters) {
+            detectVerticalDragGestures { change,_ ->
+                change.consume()
+                jump(letters[(change.position.y*letters.size/size.height).toInt().coerceIn(letters.indices)])
+            }
+        }) {
+            letters.forEach { letter ->
+                Box(Modifier.weight(1f).fillMaxWidth().clickable { jump(letter) },contentAlignment=Alignment.Center) {
+                    Text(letter,fontSize=12.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
     }
 }
 
@@ -495,11 +539,61 @@ private fun JSONObject.bands() = when(getString("band")) {
     }
 }
 
+@Composable private fun ThemeMenu(d:Doctor) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({open=true},Modifier.semantics { contentDescription="Theme" }) {
+            Canvas(Modifier.size(24.dp).background(MaterialTheme.colorScheme.onSurface,CircleShape)
+                .padding(2.dp).clip(CircleShape)) {
+                drawArc(Color.White,90f,180f,true)
+                drawArc(Color.Black,270f,180f,true)
+            }
+        }
+        DropdownMenu(open,{open=false}) {
+            listOf("System","Light","Dark").forEachIndexed { i,name ->
+                DropdownMenuItem(text={Text(name)},onClick={
+                    d.theme=i
+                    d.prefs.edit().putInt("theme",i).apply()
+                    open=false
+                },trailingIcon={if(d.theme==i) Icon(Icons.Default.Check,null)})
+            }
+        }
+    }
+}
+
 @Composable private fun Settings(d:Doctor) {
     Panel {
-        Heading("Appearance")
-        Choice(listOf("System","Light","Dark"),d.theme) { d.theme=it;d.prefs.edit().putInt("theme",it).apply() }
+        Heading("About")
+        LabSignature()
+        Column {
+            DetailLink("Web checker",d.web,icon=Icons.Default.Search)
+            DetailLink("More projects","https://smartframelab.com/about/#projects",icon=Icons.Default.List)
+            DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/",icon=Icons.Default.Info)
+        }
     }
+    val context=LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    Panel {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
+            Column {
+                Heading("GitHub · Source & license")
+                Text("v0.3.0 · Dec 20, 2026",style=MaterialTheme.typography.bodySmall)
+            }
+        }
+        Row(Modifier.fillMaxWidth().clickable {
+            openLink(context,"https://github.com/smartframelab/calendar-wifi-doctor")
+        }.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("smartframelab/calendar-wifi-doctor",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+            Text("↗")
+        }
+        Text("Private preview · Access required",style=MaterialTheme.typography.bodySmall)
+        TextButton({show=true},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)) { Text("MITNC-1.0 · License & notices") }
+    }
+    if(show) AlertDialog(onDismissRequest={show=false},title={Text("License & notices")},text={
+        val notice=remember { context.assets.open("Notices.txt").bufferedReader().use { it.readText() } }
+        Text(notice,Modifier.verticalScroll(rememberScrollState()))
+    },confirmButton={TextButton({show=false}){Text("Done")}})
     Panel {
         Heading("Privacy")
         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -517,24 +611,17 @@ private fun JSONObject.bands() = when(getString("band")) {
         NearbyLink(d)
         Text("Search only when you choose. Service names are never saved or shared.")
     }
-    Panel {
-        Heading("About")
-        LabSignature()
-        Text("Wi-Fi Doctor · 0.3.0")
-        DetailLink("SmartFrameLab web tool",d.web)
-        DetailLink("SmartFrameLab projects","https://smartframelab.com/about/#projects")
-        DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/")
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Link("GitHub · smartframelab/calendar-wifi-doctor", "https://github.com/smartframelab/calendar-wifi-doctor")
-            Text("Private repository · Access required", style = MaterialTheme.typography.bodySmall)
-        }
-        Text("Built with Kotlin and Jetpack Compose.")
-    }
 }
 
-@Composable private fun DetailLink(label: String, url: String, router: String? = null) {
+@Composable private fun DetailLink(label: String, url: String, router: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     var visible by remember { mutableStateOf(false) }
-    TextButton({ visible = true }) { Text(label) }
+    if(icon==null) TextButton({ visible = true }) { Text(label) }
+    else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable { visible=true },
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Icon(icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
+        Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium)
+        Text("›",fontSize=22.sp,color=MaterialTheme.colorScheme.onSurface.copy(alpha=.5f))
+    }
     if (!visible) return
     Dialog(onDismissRequest = { visible = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().fillMaxHeight(.92f), shape = MaterialTheme.shapes.extraLarge) {

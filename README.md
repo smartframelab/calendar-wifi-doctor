@@ -18,6 +18,8 @@
 
 [SmartFrameLab projects](https://smartframelab.com/about/#projects) · [Mobile preview](https://smartframelab.com/tools/wifi-compatibility/#native-app)
 
+In **Devices**, tap or slide along the alphabetical index to jump to a brand. Search and radio filters narrow the index. Use the top-right theme menu in **Settings** for System, Light or Dark.
+
 ## Try a home and hotspot comparison
 
 1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
@@ -132,7 +134,7 @@ The optional Python 3 check compares a local website build with the model index,
 | 0.3 Field checks | **In progress** · Each stage keeps its own last completed phone check. When the phone supplies the hotspot, only the display result is recorded for that stage. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **In progress** · Nearby Devices includes accessible status headings and a scrollable layout. | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
 | 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
-| 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
+| 0.6 Public release readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
 | 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
 
 Address sweeps, port scans, remote control, background monitoring and telemetry are outside this roadmap.
@@ -141,7 +143,9 @@ Address sweeps, port scans, remote control, background monitoring and telemetry 
 
 For a compatibility correction, include the model variant, region, manufacturer's public URL and observation date. For a bug, include OS version, expected behavior and a minimal reproduction. Remove network names, addresses, pairing codes, credentials and family photos. Keep platform changes native and test both builds after catalog changes.
 
-MIT is proposed for original code. No license has been granted yet. Third-party descriptions and links require separate review. The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
+SmartFrameLab’s original Wi-Fi Doctor code uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), identifier LicenseRef-MITNC-1.0. It excludes Anthropic, PBC and other excluded parties defined in the license. See the [author’s explanation](https://github.com/the-shop/mitnc). The repository remains private during preview.
+
+Third-party materials retain their own terms. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) under MIT. Both apps include [license notices](shared/Notices.txt). The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
 
 ## Wi-Fi Doctor coverage · 2026-12-20
 
