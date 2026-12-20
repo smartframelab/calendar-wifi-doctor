@@ -5,14 +5,14 @@
 [SmartFrameLab](https://smartframelab.com/) · [Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot guide](https://smartframelab.com/guides/digital-frame-wifi-hotspot/) · [Build locally](#build-locally) · [Roadmap](#roadmap)
 
 <p align="center">
-  <img src="docs/screenshots/ios-check.webp" width="26%" alt="iOS Check screen showing the phone connected to Wi-Fi and the Run Wi-Fi check button">
+  <a href="docs/screenshots/android-results.webp"><img src="docs/screenshots/android-results.webp" width="31%" alt="Android request timings with six verified replies and individual HTTP results"></a>
   &nbsp;
-  <img src="docs/screenshots/android-devices.webp" width="32%" alt="Android Devices search with single-band and dual-band Aura models in dark mode">
+  <a href="docs/screenshots/ios-devices.webp"><img src="docs/screenshots/ios-devices.webp" width="31%" alt="iOS model list in dark mode with an alphabetical index"></a>
   &nbsp;
-  <img src="docs/screenshots/android-hotspot.webp" width="32%" alt="Android Hotspot screen for Aura Carver with links to the model details and router guide">
+  <a href="docs/screenshots/android-hotspot.webp"><img src="docs/screenshots/android-hotspot.webp" width="31%" alt="Android hotspot host mode skips the phone probe and records delivery on the display"></a>
 </p>
 
-*From left to right — the iOS phone check, Android model lookup and Android hotspot comparison. Earlier simulator previews.*
+*Preview 0.3.0 on the Android emulator and iOS simulator. Select an image to enlarge it. The response times come from one emulator run.*
 
 **Developer preview 0.3.0** · iOS 17+ and Android 8+ · Private repository
 
@@ -35,12 +35,12 @@ In **Devices**, tap or slide along the alphabetical index to jump to a brand. Se
 Open **Check**, **Devices** or **Settings** and choose **Nearby Devices**. Connect the phone to the same Wi-Fi as the display. Tap **Start search** for a 15-second check. You can stop early or repeat the search after changing networks.
 
 <p align="center">
-  <img src="docs/screenshots/ios-nearby.webp" width="30%" alt="iOS Nearby Devices with the Wi-Fi route active and search ready">
+  <a href="docs/screenshots/ios-nearby.webp"><img src="docs/screenshots/ios-nearby.webp" width="34%" alt="iOS Nearby Devices ready to search in dark mode"></a>
   &nbsp;
-  <img src="docs/screenshots/android-nearby.webp" width="36%" alt="Android Nearby Devices ready to search while internet access remains unconfirmed">
+  <a href="docs/screenshots/android-nearby.webp"><img src="docs/screenshots/android-nearby.webp" width="34%" alt="Android Nearby Devices ready to search on a network with unconfirmed internet access"></a>
 </p>
 
-*The iOS simulator and Android emulator before discovery. A local search can work even when Android has yet to confirm internet access.*
+*Nearby Devices before a search on iOS and Android. A local search can work even when Android has yet to confirm internet access.*
 
 | Result | What it tells you |
 | --- | --- |
@@ -70,6 +70,16 @@ Only announced service names are displayed. The app never connects to those serv
 **On SmartFrameLab** — model notes, source links, regional filters and router instructions open in a dismissible sheet using WKWebView on iOS and Android WebView on Android. Close it to continue the same comparison. If the site is unavailable, retry later. The apps do not bundle copies of those guides.
 
 ## How the check works
+
+<p align="center">
+  <a href="docs/screenshots/android-network.webp"><img src="docs/screenshots/android-network.webp" width="31%" alt="Android emulator network settings with radio details, IP, gateways, DNS and copy controls"></a>
+  &nbsp;
+  <a href="docs/screenshots/android-devices.webp"><img src="docs/screenshots/android-devices.webp" width="31%" alt="Android device search with band filters and the A–Z index"></a>
+  &nbsp;
+  <a href="docs/screenshots/ios-settings.webp"><img src="docs/screenshots/ios-settings.webp" width="31%" alt="iOS settings with theme control, About links and GitHub license notices"></a>
+</p>
+
+*Android network details and device filters alongside iOS settings. All visible network addresses belong to the emulator.*
 
 **Current Wi-Fi** shows available connection details directly. Android may require precise location permission and enabled location services to reveal the network name. The app does not read coordinates. Tap a copy icon to put selected details on your local clipboard. Take care when pasting network details.
 
