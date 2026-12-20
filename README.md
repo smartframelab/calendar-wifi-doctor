@@ -14,7 +14,7 @@
 
 *From left to right — the iOS phone check, Android model lookup and Android hotspot comparison. Captured on simulators.*
 
-**Developer preview 0.1.0** · iOS 17+ and Android 8+ · Private repository
+**Developer preview 0.2.0** · iOS 17+ and Android 8+ · Private repository
 
 ## Try a home and hotspot comparison
 
@@ -22,7 +22,31 @@
 2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
 3. In **Hotspot**, try the same action at the same location on home Wi-Fi, a second phone's protected cellular hotspot, then home Wi-Fi again. Turn the hotspot off and send a fresh photo or calendar event. Record each outcome manually. Changing the model clears the three answers.
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
-5. In **Settings**, choose System, Light or Dark. Saving the latest completed phone summary is optional and off by default. Turning it off clears the saved summary.
+5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
+
+## Nearby Devices
+
+Open **Check**, **Devices** or **Settings** and choose **Nearby Devices**. Connect the phone to the same Wi-Fi as the display. Tap **Start search** for a 15-second check. You can stop early or repeat the search after changing networks.
+
+<p align="center">
+  <img src="docs/screenshots/ios-nearby.webp" width="30%" alt="iOS Nearby Devices with the Wi-Fi route active and search ready">
+  &nbsp;
+  <img src="docs/screenshots/android-nearby.webp" width="36%" alt="Android Nearby Devices ready to search while internet access remains unconfirmed">
+</p>
+
+*The iOS simulator and Android emulator before discovery. A local search can work even when Android has yet to confirm internet access.*
+
+| Result | What it tells you |
+| --- | --- |
+| AirPlay or Google Cast name | A service advertised that name during the search. One screen can offer both. Confirm the physical display by sending a fresh photo or event through its own app. |
+| No services found | Many frames support neither protocol. Guest Wi-Fi may also hide devices from each other. Check delivery on the screen before resetting anything. |
+| Search incomplete or access blocked | Check app permissions and the Wi-Fi route. Retry after a change. One service can still appear if the other search fails. |
+| Search stopped | You ended the check early. The list shows the last results received. |
+| Connection changed | Previous names have been cleared. Start again on the new connection. |
+
+On iPhone, allow **Local Network** when prompted. The simulator cannot validate this permission. The separate location permission for Wi-Fi identity is optional. Android uses system service discovery. With target SDK 36 the system may allow access without a Nearby Devices prompt. Revisit local network permissions before targeting SDK 37.
+
+Only announced service names are displayed. The app never connects to those services. Closing the page or backgrounding the app clears the names. They stay out of history and reports. See the [local network checks](docs/nearby-checks.md) for test steps and platform references.
 
 ## What's native
 
@@ -32,6 +56,7 @@
 | Phone route | Network.framework path monitor, interface, IPv4 address and subnet mask, IPv6 addresses, gateway, system DNS, MTU, Low Data Mode and metering when available | ConnectivityManager default network callback, IP addresses, gateway, DNS, MTU when reported, validation and sign-in indication, Wi-Fi settings shortcut |
 | Radio | Optional network name and security on a signed iPhone. No inferred frequency or signal | Frequency, band guidance and RSSI when Android 12+ exposes WifiInfo |
 | Site check | Ephemeral URLSession, cellular disabled. Expand Requests for HTTP status, DNS, connection, TLS and first-byte timings when available | Requests bound to the selected active Wi-Fi Network |
+| Nearby Devices | Bonjour via NWBrowser on Wi-Fi | Android NSD bound to the active Wi-Fi network on Android 13+, system discovery on older versions |
 | Sharing | ShareLink | ACTION_SEND chooser |
 
 **On the phone** — model search, band labels, the phone check, hotspot comparison, reports, sharing and settings use native controls. The index and comparison work offline. The six-request check needs a network connection. VPNs can obscure the active route.
@@ -55,8 +80,6 @@ A tap starts six sequential HTTPS GETs to [the website check file](https://smart
 A detected route change clears the active run. Start again on the new connection. Android also pauses checks when its system reports a required network sign-in. iOS relies on observable path changes and may miss a switch between similar networks.
 
 On iPhone, **Show network name and security** can request precise location permission while the app is in use. iOS gates access to Wi-Fi identity behind this permission. The app does not request coordinates. You can decline and still run the check. Network names and local addresses stay out of shared reports. The simulator uses the Mac connection and cannot show radio details. A reused HTTPS connection may have no new DNS or TLS timing.
-
-In **Devices**, tap **Find nearby displays** to browse AirPlay and Google Cast services for up to 15 seconds. Allow Local Network access on iPhone when asked. Android uses system network service discovery with target SDK 36. Review local network permission requirements before targeting SDK 37. A permission prompt depends on the platform. Names stay in memory and are excluded from reports. Many frames publish neither service, and guest networks may isolate clients. A missing result cannot tell you whether a frame is offline.
 
 You can keep up to five timestamped check summaries in Settings. Turn history off to clear them. Network addresses and nearby service names stay out of saved summaries.
 
@@ -95,19 +118,20 @@ The optional Python 3 check compares a local website build with the model index,
 
 ## Roadmap
 
-**Status on December 20, 2026** · The first preview runs on both simulators. Network tests now cover partial results and distinguish several failure modes.
+**Status on December 20, 2026** · Preview 0.2.0 runs on both simulators. The remaining field checks require physical devices.
 
 | Milestone | Progress | What remains |
 | --- | --- | --- |
 | 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
 | 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
-| 0.3 Field checks | **In progress** · On-demand AirPlay and Google Cast browsing is available in Devices. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
-| 0.4 Accessibility and languages | **Planned** | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
+| 0.2 Nearby Devices | **Implemented** · Native screens, separate service status, countdown, interruption handling and retry. Start, stop, retry and automatic finish exercised on both simulators. | Verify iPhone permission denial and recovery, discover a real receiver, then repeat on guest Wi-Fi. |
+| 0.3 Field checks | **In progress** · Phone and display checks are separate. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
+| 0.4 Accessibility and languages | **In progress** · Nearby Devices includes accessible status headings and a scrollable layout. | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
 | 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
 | 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
 | 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
 
-Network scanning, remote control, background monitoring and telemetry are outside this roadmap.
+Address sweeps, port scans, remote control, background monitoring and telemetry are outside this roadmap.
 
 ## Contributing and licensing
 

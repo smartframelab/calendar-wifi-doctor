@@ -1,0 +1,18 @@
+appId: com.smartframelab.wifidoctor
+---
+- launchApp
+- tapOn: "Devices"
+- tapOn: "Nearby Devices"
+- assertVisible: "Start search"
+- tapOn: "Start search"
+- tapOn: "Stop search"
+- assertVisible: "Search stopped"
+- tapOn: "Search again"
+- extendedWaitUntil:
+    visible: "Search complete|No services found|Search incomplete|Local Network access blocked|Network access blocked"
+    timeout: 23000
+- tapOn: "Done"
+- tapOn: "Nearby Devices"
+- assertVisible: "Start search"
+- assertVisible: "Services · 0"
+- tapOn: "Done"

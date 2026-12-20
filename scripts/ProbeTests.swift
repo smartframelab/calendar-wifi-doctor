@@ -2,6 +2,11 @@ import Foundation
 
 @main struct ProbeTests {
   @MainActor static func main() async {
+    precondition(NearbyOutcome.finished(denied: true, unavailable: true, count: 0) == .restricted)
+    precondition(NearbyOutcome.finished(denied: false, unavailable: true, count: 1) == .limited)
+    precondition(NearbyOutcome.finished(denied: false, unavailable: false, count: 0) == .empty)
+    precondition(NearbyOutcome.finished(denied: false, unavailable: false, count: 1) == .found)
+    precondition(NearbyOutcome.stopped.title != NearbyOutcome.empty.title)
     let body = Data("smartframelab-wifi-ok\n".utf8)
     precondition(ProbeResult.accepts(200, body))
     for status in [204, 301, 302, 403, 500] { precondition(!ProbeResult.accepts(status, body)) }

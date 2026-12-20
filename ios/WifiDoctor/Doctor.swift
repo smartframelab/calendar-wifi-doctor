@@ -273,3 +273,24 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
     }
   }
 }
+
+enum NearbyOutcome: Equatable {
+  case ready, searching, stopped, changed, restricted, limited, empty, found
+  static func finished(denied: Bool, unavailable: Bool, count: Int) -> Self {
+    if denied { return .restricted }
+    if unavailable { return .limited }
+    return count > 0 ? .found : .empty
+  }
+  var title: String {
+    switch self {
+    case .ready: "Find a display on Wi-Fi"
+    case .searching: "Listening for displays"
+    case .stopped: "Search stopped"
+    case .changed: "Connection changed"
+    case .restricted: "Local Network access blocked"
+    case .limited: "Search incomplete"
+    case .empty: "No services found"
+    case .found: "Search complete"
+    }
+  }
+}

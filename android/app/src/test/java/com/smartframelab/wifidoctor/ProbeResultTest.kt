@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProbeResultTest {
+    @Test fun discoverySeparatesPartialAndEmptyResults() {
+        val ready=listOf("Listening","Listening")
+        assertEquals(SearchState.EMPTY, SearchState.finished(ready,0))
+        assertEquals(SearchState.FOUND, SearchState.finished(ready,1))
+        assertEquals(SearchState.LIMITED, SearchState.finished(listOf("Listening","Unavailable"),1))
+        assertEquals(SearchState.BLOCKED, SearchState.finished(listOf("Blocked"),0))
+        assertNotEquals(SearchState.EMPTY.title, SearchState.STOPPED.title)
+    }
+
     @Test fun validatesReplies() {
         val marker = "smartframelab-wifi-ok\n"
         assertTrue(ProbeResult.accepts(200, marker.byteInputStream()))

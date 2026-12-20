@@ -7,62 +7,175 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.*
 
-// Browse advertised services only. No resolution, connections or persistence.
-class Nearby(context: Context) {
+import android.net.Network
+import android.os.Build
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.provider.Settings
+import android.net.Uri
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+internal enum class SearchState(val title:String) {
+    READY("Find a display on Wi-Fi"), SEARCHING("Listening for displays"),
+    STOPPED("Search stopped"), CHANGED("Connection changed"),
+    LIMITED("Search incomplete"), BLOCKED("Network access blocked"),
+    EMPTY("No services found"), FOUND("Search complete");
+
+    companion object {
+        fun finished(status:Collection<String>, count:Int) = when {
+            "Blocked" in status -> BLOCKED
+            status.size != 2 || status.any { it!="Listening" } -> LIMITED
+            count>0 -> FOUND
+            else -> EMPTY
+        }
+    }
+}
+
+// No service resolution or connection. Results live only in the open dialog.
+internal class Nearby(private val context: Context) {
     private val manager=context.getSystemService(NsdManager::class.java)
     private val main=Handler(Looper.getMainLooper())
     private val listeners=mutableListOf<NsdManager.DiscoveryListener>()
-    val services=mutableStateListOf<String>()
-    var running by mutableStateOf(false)
+    private val types=mapOf("AirPlay" to "_airplay._tcp","Google Cast" to "_googlecast._tcp")
+    val labels get()=types.keys
+    val services=mutableStateMapOf<String,Set<String>>()
+    val status=mutableStateMapOf<String,String>()
+    val count get()=services.values.sumOf { it.size }
+    var state by mutableStateOf(SearchState.READY)
         private set
-    var note by mutableStateOf("")
+    var seconds by mutableIntStateOf(0)
         private set
-    private val finish=Runnable { stop() }
-
-    fun clear() {
-        stop()
-        services.clear()
-        note=""
+    val running get()=state==SearchState.SEARCHING
+    private val tick=object:Runnable {
+        override fun run() {
+            if(!running) return
+            seconds--
+            if(seconds<=0) finish() else main.postDelayed(this,1000L)
+        }
     }
-
-    fun stop() {
-        main.removeCallbacks(finish)
-        running=false
+    private fun finish() = stop(SearchState.finished(status.values,count))
+    fun clear(changed:Boolean=false) {
+        stop(if(changed && state!=SearchState.READY) SearchState.CHANGED else SearchState.READY)
+        services.clear()
+        status.clear()
+        seconds=0
+    }
+    fun stop(reason:SearchState=SearchState.STOPPED) {
+        main.removeCallbacks(tick)
+        state=reason
         listeners.forEach { listener -> runCatching { manager.stopServiceDiscovery(listener) } }
         listeners.clear()
-        if(services.isEmpty() && note.isEmpty()) note="No services found. Your display could still be online."
+        status.keys.toList().forEach { if(status[it] in listOf("Listening","Starting")) status[it]="Stopped" }
     }
-
-    fun start() {
+    private fun checkFailure() {
+        if(running && listeners.isEmpty()) finish()
+    }
+    fun start(network:Network) {
         clear()
-        running=true
-        for((label,type) in listOf("AirPlay" to "_airplay._tcp","Google Cast" to "_googlecast._tcp")) {
+        state=SearchState.SEARCHING
+        seconds=15
+        for((label,type) in types) {
+            status[label]="Starting"
             val listener=object:NsdManager.DiscoveryListener {
                 private fun update(block:()->Unit) {
                     main.post { if(this in listeners) block() }
                 }
-                override fun onDiscoveryStarted(type:String) {}
-                override fun onDiscoveryStopped(type:String) {}
+                override fun onDiscoveryStarted(type:String) = update { status[label]="Listening" }
+                override fun onDiscoveryStopped(type:String) = update {
+                    status[label]="Unavailable"
+                    listeners.remove(this)
+                    checkFailure()
+                }
                 override fun onStopDiscoveryFailed(type:String,error:Int) {}
                 override fun onStartDiscoveryFailed(type:String,error:Int) = update {
                     listeners.remove(this)
-                    note="Discovery limited. Check network access."
+                    status[label]="Unavailable"
+                    checkFailure()
                 }
                 override fun onServiceFound(info:NsdServiceInfo) = update {
-                    val name=info.serviceName+" · "+label
-                    if(name !in services) services.add(name)
+                    services[label]=services[label].orEmpty()+info.serviceName
                 }
                 override fun onServiceLost(info:NsdServiceInfo) = update {
-                    services.remove(info.serviceName+" · "+label)
+                    services[label]=services[label].orEmpty()-info.serviceName
                 }
             }
             listeners.add(listener)
-            try { manager.discoverServices(type,NsdManager.PROTOCOL_DNS_SD,listener) }
-            catch(e:RuntimeException) {
+            try {
+                if(Build.VERSION.SDK_INT>=33) {
+                    manager.discoverServices(type,NsdManager.PROTOCOL_DNS_SD,network,context.mainExecutor,listener)
+                } else {
+                    manager.discoverServices(type,NsdManager.PROTOCOL_DNS_SD,listener)
+                }
+            } catch(e:RuntimeException) {
                 listeners.remove(listener)
-                note="Discovery unavailable. Check network access."
+                status[label]=if(e is SecurityException) "Blocked" else "Unavailable"
             }
         }
-        main.postDelayed(finish,15000L)
+        checkFailure()
+        if(running) main.postDelayed(tick,1000L)
+    }
+}
+
+@Composable internal fun NearbyLink(d:Doctor) {
+    var visible by remember { mutableStateOf(false) }
+    TextButton({visible=true}) { Text("Nearby Devices") }
+    if(!visible) return
+    val nearby=d.nearby
+    val context=LocalContext.current
+    DisposableEffect(nearby) { onDispose { nearby.clear() } }
+    Dialog(onDismissRequest={visible=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding().padding(horizontal=24.dp).widthIn(max=560.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Nearby Devices",Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
+                    TextButton({visible=false}) { Text("Done") }
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=18.dp),
+                    verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    val ready=d.connected && !d.portal
+                    Text(d.status,color=MaterialTheme.colorScheme.primary)
+                    Text(nearby.state.title,Modifier.semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.headlineMedium)
+                    Text(when {
+                        d.portal -> "Sign in to Wi-Fi before searching."
+                        !ready -> "Connect to the same Wi-Fi as your display."
+                        else -> "Listen for AirPlay and Google Cast for 15 seconds. One screen can advertise both services."
+                    })
+                    if(nearby.running) {
+                        LinearProgressIndicator(progress={1f-nearby.seconds/15f},modifier=Modifier.fillMaxWidth())
+                        Text("${nearby.seconds}s remaining")
+                    }
+                    Button({ if(nearby.running) nearby.stop() else d.startDiscovery() },
+                        Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=ready || nearby.running) {
+                        Text(when(nearby.state){
+                            SearchState.READY -> "Start search"
+                            SearchState.SEARCHING -> "Stop search"
+                            else -> "Search again"
+                        })
+                    }
+                    if(!ready) TextButton({ context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }){ Text("Open Wi-Fi settings") }
+                    if(nearby.state==SearchState.BLOCKED || nearby.state==SearchState.LIMITED) {
+                        TextButton({context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text("Check app permissions") }
+                    }
+                    Text("Services · ${nearby.count}",style=MaterialTheme.typography.titleMedium)
+                    nearby.labels.forEach { label ->
+                        Text(label+" · "+(nearby.status[label] ?: "Ready"))
+                        nearby.services[label].orEmpty().sorted().forEach { name -> Text(name,Modifier.padding(start=16.dp)) }
+                    }
+                    Text(d.model?.getString("name") ?: "Check your display",style=MaterialTheme.typography.titleMedium)
+                    Text(if(nearby.count>0) "A service name alone cannot identify your model. Send a new photo or event and check that it arrives."
+                        else "Many frames never advertise either service. Guest Wi-Fi can hide devices. Try sending a new photo or event before assuming your screen is offline.")
+                    TextButton({visible=false;d.tab=2}){Text("Compare with a hotspot")}
+                    Text("Names stay here until you close this screen. They are excluded from reports.",style=MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }

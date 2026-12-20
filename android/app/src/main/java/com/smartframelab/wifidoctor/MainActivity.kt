@@ -68,7 +68,11 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val advice get() = data.getJSONObject("results").getString(answers.joinToString(""))
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
-    val nearby = Nearby(app)
+    internal val nearby = Nearby(app)
+    fun startDiscovery() {
+        refresh()
+        if(!portal) network?.let { nearby.start(it) }
+    }
     var config by mutableStateOf(listOf<String>())
     var query by mutableStateOf("")
     var theme by mutableIntStateOf(prefs.getInt("theme",0))
@@ -121,7 +125,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi || portal) {
             stop()
-            nearby.clear()
+            nearby.clear(changed=true)
         }
         network = wifi
         connected = wifi != null
@@ -332,6 +336,7 @@ private fun openLink(context: Context, url: String) {
     }
     val context = LocalContext.current
     TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
+    NearbyLink(d)
     TextButton({ d.tab=2 }) { Text("Compare with a hotspot →") }
 }
 
@@ -343,14 +348,7 @@ private fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Devices(d:Doctor) {
-    val nearby=d.nearby
-    DisposableEffect(nearby) { onDispose { nearby.clear() } }
-    Button({ if(nearby.running) nearby.stop() else nearby.start() },enabled=d.connected && !d.portal) {
-        Text(if(nearby.running) "Stop discovery" else "Find nearby displays")
-    }
-    Text(if(!d.connected) "Connect to Wi-Fi to search." else "Look for AirPlay and Google Cast for 15 seconds. Many frames never advertise either service.",style=MaterialTheme.typography.bodySmall)
-    nearby.services.sorted().forEach { Text(it) }
-    if(nearby.note.isNotEmpty()) Text(nearby.note)
+    NearbyLink(d)
     TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
         shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
             focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
@@ -422,9 +420,12 @@ private fun JSONObject.bands() = when(getString("band")) {
         },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
     }
     Text("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports.")
+    Heading("Local network")
+    NearbyLink(d)
+    Text("Search only when you choose. Service names are never saved or shared.")
     Heading("About")
     LabSignature()
-    Text("Wi-Fi Doctor · 0.1.0")
+    Text("Wi-Fi Doctor · 0.2.0")
     DetailLink("SmartFrameLab web tool",d.web)
     DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

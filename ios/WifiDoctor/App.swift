@@ -43,6 +43,11 @@ private struct LabSignature: View {
   }
 }
 
+private let brandTint = Color(
+  uiColor: UIColor {
+    $0.userInterfaceStyle == .dark ? .systemRed : UIColor(red: 0.8, green: 0, blue: 0.095, alpha: 1)
+  })
+
 struct Home: View {
   @StateObject private var doctor = Doctor()
   @AppStorage("theme") var theme = 0
@@ -62,6 +67,7 @@ struct Home: View {
   }
   @State private var model: Catalog.Device?
   @State private var detail: Detail?
+  @State private var nearby = false
   @State private var router = 0
   @State private var answers = [0, 0, 0]
   let data = Catalog.current
@@ -103,13 +109,13 @@ struct Home: View {
       }.tabItem { Label("Report", systemImage: "doc.text") }.tag(3)
       settings.tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
     }
-    .tint(
-      Color(
-        uiColor: UIColor {
-          $0.userInterfaceStyle == .dark
-            ? .systemRed : UIColor(red: 0.8, green: 0, blue: 0.095, alpha: 1)
-        })
-    )
+    .tint(brandTint)
+    .sheet(isPresented: $nearby) {
+      NearbyView(doctor: doctor, model: model?.name) {
+        nearby = false
+        tab = 2
+      }.tint(brandTint)
+    }
     .sheet(item: $detail) { DetailSheet(detail: $0) }
     .onChange(of: phase) { if phase == .background && doctor.running { doctor.stop() } }
     .onChange(of: doctor.running) {
@@ -202,6 +208,7 @@ struct Home: View {
         VStack(alignment: .leading, spacing: 3) {
           Text("Your display").font(.headline)
           checkRow(model?.name ?? "Choose a display", icon: "display", destination: 1)
+          nearbyButton
           checkRow("Compare with a hotspot", icon: "personalhotspot", destination: 2)
         }
       }.frame(maxWidth: 560, alignment: .leading)
@@ -241,11 +248,24 @@ struct Home: View {
     }.monospacedDigit()
   }
 
+  private var nearbyButton: some View {
+    Button {
+      nearby = true
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "airplayvideo").foregroundStyle(.tint).frame(width: 24)
+        Text("Nearby Devices")
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+      }.frame(minHeight: 44).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityHint(
+      "Look for AirPlay and Google Cast on this Wi-Fi network")
+  }
   var devices: some View {
     NavigationStack {
       List {
         Section {
-          NearbyView(wifi: doctor.wifi)
+          nearbyButton
           Picker("Display radio", selection: $radioFilter) {
             Text("All models").tag("")
             Text("Dual band").tag("dual")
@@ -333,9 +353,19 @@ struct Home: View {
             "Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports."
           ).font(.footnote).foregroundStyle(.secondary)
         }
+        Section("Local network") {
+          nearbyButton
+          Link("Open app settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+          Text(
+            "Local Network access is used when you start discovery. Service names are never saved or shared."
+          ).font(.footnote).foregroundStyle(.secondary)
+        }
         Section("About") {
           LabSignature()
-          LabeledContent("Wi-Fi Doctor", value: "0.1.0")
+          LabeledContent(
+            "Wi-Fi Doctor",
+            value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+              ?? "Preview")
           Button("SmartFrameLab web tool") { detail = Detail(url: web) }
           Button("Hotspot guide") {
             detail = Detail(
@@ -665,25 +695,42 @@ private struct CurrentNetwork: View {
 }
 
 @MainActor final class NearbyBrowser: ObservableObject {
-  @Published var results: [String: [String]] = [:]
-  @Published var running = false
-  @Published var blocked = false
+  static let types = [("AirPlay", "_airplay._tcp"), ("Google Cast", "_googlecast._tcp")]
+  @Published private(set) var results: [String: [String]] = [:]
+  @Published private(set) var status: [String: String] = [:]
+  @Published private(set) var outcome: NearbyOutcome = .ready
+  @Published private(set) var seconds = 0
+  var count: Int { results.values.reduce(0) { $0 + $1.count } }
+  var running: Bool { outcome == .searching }
   private var browsers: [NWBrowser] = []
   private var timer: Task<Void, Never>?
-  func stop(clear: Bool = false) {
+
+  func stop(_ reason: NearbyOutcome = .stopped) {
     timer?.cancel()
-    for browser in browsers { browser.cancel() }
+    timer = nil
+    for b in browsers { b.cancel() }
     browsers.removeAll()
-    running = false
-    if clear {
+    outcome = reason
+    if reason == .ready || reason == .changed {
       results = [:]
-      blocked = false
+      status = [:]
+      seconds = 0
+    } else {
+      status = status.mapValues { $0 == "Listening" || $0 == "Starting" ? "Stopped" : $0 }
     }
   }
+  private func finish() {
+    stop(
+      .finished(
+        denied: status.values.contains("Blocked"),
+        unavailable: status.values.contains(where: { $0 != "Listening" }), count: count))
+  }
   func start() {
-    stop(clear: true)
-    running = true
-    for (label, type) in [("AirPlay", "_airplay._tcp"), ("Google Cast", "_googlecast._tcp")] {
+    stop(.ready)
+    outcome = .searching
+    seconds = 15
+    for (label, type) in Self.types {
+      status[label] = "Starting"
       let params = NWParameters()
       params.requiredInterfaceType = .wifi
       let browser = NWBrowser(for: .bonjour(type: type, domain: "local."), using: params)
@@ -694,8 +741,17 @@ private struct CurrentNetwork: View {
             return
           }
           switch state {
-          case .failed, .waiting: self.blocked = true
+          case .ready: self.status[label] = "Listening"
+          case .waiting(.dns(-65570)), .failed(.dns(-65570)):  // kDNSServiceErr_PolicyDenied
+            self.status[label] = "Blocked"
+          case .waiting: self.status[label] = "Waiting"
+          case .failed: self.status[label] = "Unavailable"
           default: break
+          }
+          if self.status.count == Self.types.count
+            && self.status.values.allSatisfy({ $0 == "Blocked" || $0 == "Unavailable" })
+          {
+            self.finish()
           }
         }
       }
@@ -704,70 +760,103 @@ private struct CurrentNetwork: View {
           guard let self, let browser, self.browsers.contains(where: { $0 === browser }) else {
             return
           }
-          self.results[label] = values.compactMap { value -> String? in
+          let names: [String] = values.compactMap { value in
             if case .service(let name, _, _, _) = value.endpoint { return name }
             return nil
-          }.sorted()
+          }
+          self.results[label] = Set(names).sorted()
         }
       }
       browser.start(queue: .main)
     }
     timer = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(15))
-      if !Task.isCancelled { self?.stop() }
+      for n in (0..<15).reversed() {
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        guard !Task.isCancelled else { return }
+        self?.seconds = n
+      }
+      self?.finish()
     }
   }
 }
+
 struct NearbyView: View {
-  let wifi: Bool
+  @ObservedObject var doctor: Doctor
+  let model: String?
+  let compare: () -> Void
   @StateObject private var browser = NearbyBrowser()
-  @State private var started = false
-  @Environment(\.scenePhase) var phase
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.dismiss) private var dismiss
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Button {
-        if browser.running {
-          browser.stop()
-        } else {
-          started = true
-          browser.start()
-        }
-      } label: {
-        Label(
-          browser.running ? "Stop discovery" : "Find nearby displays", systemImage: "airplayvideo")
-      }
-      .buttonStyle(.borderless).disabled(!wifi)
-      Text(
-        !wifi
-          ? "Connect to Wi-Fi to search."
-          : "Look for AirPlay and Google Cast for 15 seconds. Many frames never advertise either service."
-      ).font(.footnote).foregroundStyle(.secondary)
-      ForEach(browser.results.keys.sorted(), id: \.self) { key in
-        ForEach(Array(Set(browser.results[key] ?? [])).sorted(), id: \.self) { name in
-          Text(name + " · " + key).font(.subheadline)
-        }
-      }
-      if browser.blocked {
-        Link(
-          "Discovery limited · Check Local Network access",
-          destination: URL(string: UIApplication.openSettingsURLString)!
-        ).font(.footnote)
-      } else if started && !browser.running && browser.results.values.allSatisfy({ $0.isEmpty }) {
-        Text("No services found. Your frame could still be online.").font(.footnote)
-      }
-    }.onDisappear {
-      browser.stop(clear: true)
-      started = false
+    NavigationStack {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 24) {
+          VStack(alignment: .leading, spacing: 10) {
+            Label(
+              doctor.wifi ? "Wi-Fi active" : "Wi-Fi unavailable",
+              systemImage: doctor.wifi ? "wifi" : "wifi.slash"
+            ).foregroundStyle(.tint).font(.subheadline.bold())
+            Text(browser.outcome.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text(
+              doctor.wifi
+                ? "Listen for AirPlay and Google Cast for 15 seconds. One screen can advertise both services."
+                : "Connect to the same Wi-Fi as your display, then try again."
+            ).foregroundStyle(.secondary)
+            #if targetEnvironment(simulator)
+              Text("Simulator · Verify Local Network permission on an iPhone.").font(.footnote)
+                .foregroundStyle(.secondary)
+            #endif
+          }
+          VStack(alignment: .leading, spacing: 12) {
+            if browser.running {
+              ProgressView(value: Double(15 - browser.seconds), total: 15).accessibilityLabel(
+                "Search progress")
+              Text("\(browser.seconds)s remaining").monospacedDigit().font(.footnote)
+            }
+            Button {
+              if browser.running { browser.stop() } else { browser.start() }
+            } label: {
+              Text(
+                browser.running
+                  ? "Stop search" : browser.outcome == .ready ? "Start search" : "Search again"
+              ).frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(
+              !doctor.wifi && !browser.running)
+            if browser.outcome == .restricted || browser.outcome == .limited {
+              Link(
+                "Check Local Network in Settings",
+                destination: URL(string: UIApplication.openSettingsURLString)!)
+            }
+          }
+          VStack(alignment: .leading, spacing: 16) {
+            Text("Services · \(browser.count)").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(NearbyBrowser.types.indices, id: \.self) { index in
+              let label = NearbyBrowser.types[index].0
+              let names = browser.results[label] ?? []
+              LabeledContent(label, value: browser.status[label] ?? "Ready")
+              ForEach(names, id: \.self) { name in
+                Label(name, systemImage: "display").font(.subheadline).accessibilityLabel(
+                  "\(label), \(name)")
+              }
+            }
+          }
+          VStack(alignment: .leading, spacing: 10) {
+            Text(model ?? "Check your display").font(.headline)
+            Text(
+              browser.count > 0
+                ? "A service name alone cannot identify your model. Send a new photo or calendar event and check that it arrives."
+                : "Many frames never advertise either service. Guest Wi-Fi can also hide devices. Send a new photo or event before assuming your screen is offline."
+            ).foregroundStyle(.secondary)
+            Button("Compare with a hotspot", action: compare)
+            Text("Names stay here until you close this screen. They are excluded from reports.")
+              .font(.footnote).foregroundStyle(.secondary)
+          }
+        }.frame(maxWidth: 560, alignment: .leading).padding(24)
+      }.navigationTitle("Nearby Devices").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
     }
-    .onChange(of: wifi) {
-      browser.stop(clear: true)
-      started = false
-    }
-    .onChange(of: phase) {
-      if phase == .background {
-        browser.stop(clear: true)
-        started = false
-      }
-    }
+    .onDisappear { browser.stop(.ready) }
+    .onChange(of: doctor.path) { if browser.outcome != .ready { browser.stop(.changed) } }
+    .onChange(of: phase) { if phase == .background { browser.stop(.ready) } }
   }
 }
