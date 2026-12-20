@@ -9,7 +9,7 @@ internal enum class Failure(val label: String) {
     TIMEOUT("timed out"), UNEXPECTED("unexpected"), SITE("HTTP errors"), UNAVAILABLE("unreachable")
 }
 
-internal data class Attempt(val ms: Int?, val failure: Failure? = null) {
+internal data class Attempt(val ms: Int?, val failure: Failure? = null, val code: Int? = null) {
     init { require((ms == null) != (failure == null)) }
 }
 
@@ -26,10 +26,10 @@ internal object ProbeResult {
                 connection.useCaches = false
                 connection.instanceFollowRedirects = false
                 val code = connection.responseCode
-                if (code >= 400) return Attempt(null, Failure.SITE)
+                if (code >= 400) return Attempt(null, Failure.SITE, code)
                 if (code != 200 || !connection.inputStream.use { accepts(code, it) })
-                    return Attempt(null, Failure.UNEXPECTED)
-                return Attempt(((System.nanoTime() - start) / 1_000_000).toInt())
+                    return Attempt(null, Failure.UNEXPECTED, code)
+                return Attempt(((System.nanoTime() - start) / 1_000_000).toInt(), code=code)
             } finally { connection.disconnect() }
         } catch (_: SocketTimeoutException) {
             return Attempt(null, Failure.TIMEOUT)

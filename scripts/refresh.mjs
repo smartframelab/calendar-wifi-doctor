@@ -14,7 +14,7 @@ assert.equal(outcomes.length,4);
 for(const i of outcomes.keys()) for(const j of outcomes.keys()) for(const k of outcomes.keys())
   results[[i,j,k].join('')]=interpret([i,j,k]).replace('this browser','your phone');
 const devices=models.map(([name,band])=>{
-  assert(['single','dual','unknown'].includes(band));
+  assert(['single','dual','unknown','listed24'].includes(band));
   return {name,band};
 });
 assert.equal(new Set(devices.map(d=>d.name)).size,devices.length);

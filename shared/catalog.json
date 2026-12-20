@@ -72,11 +72,11 @@
     },
     {
       "name": "Airzeen DC01 · 15.6-inch calendar",
-      "band": "unknown"
+      "band": "dual"
     },
     {
       "name": "Airzeen DC02 · 10.1-inch calendar",
-      "band": "unknown"
+      "band": "single"
     },
     {
       "name": "Akimart 15.6-inch Smart Digital Calendar",
@@ -88,7 +88,7 @@
     },
     {
       "name": "Aluratek AEINK13F",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "Aluratek AWFC10F · 10.1-inch calendar",
@@ -108,7 +108,7 @@
     },
     {
       "name": "Anko 15.6-inch Digital Family Calendar",
-      "band": "unknown"
+      "band": "dual"
     },
     {
       "name": "Anyuse DCF1601 · 16-inch Digital Calendar",
@@ -144,11 +144,11 @@
     },
     {
       "name": "BRESSER MeteoPix Touch 10.1 · 16411",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "BSIMB CL156W · 15.6-inch Digital Calendar",
-      "band": "unknown"
+      "band": "dual"
     },
     {
       "name": "Buddee 15.6-inch Digital Calendar · 6063899",
@@ -212,7 +212,7 @@
     },
     {
       "name": "EKASN TP15 · 15.6-inch Digital Calendar",
-      "band": "unknown"
+      "band": "dual"
     },
     {
       "name": "FamilyWall Home Hub 16″",
@@ -224,7 +224,7 @@
     },
     {
       "name": "Fraimic Standard Canvas",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "Frameflow C100 · 10.1-inch Digital Calendar",
@@ -332,7 +332,7 @@
     },
     {
       "name": "myFirst Frame Clario",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "Nestify App & Family Hub",
@@ -356,7 +356,7 @@
     },
     {
       "name": "Pexar by Lexar 2K 11-inch PX-110 · Frameo version",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "Pora&Co 10.1-inch FotoCube Premium",
@@ -404,7 +404,7 @@
     },
     {
       "name": "Volkano Agenda VK-5152-WT · 15.6-inch Calendar",
-      "band": "unknown"
+      "band": "listed24"
     },
     {
       "name": "Vyrolinia MCB101 · 10.1-inch Digital Calendar",

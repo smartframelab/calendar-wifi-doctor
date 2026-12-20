@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onStop() {
         if (!isChangingConfigurations && state.running) state.stop()
+        state.nearby.clear()
         super.onStop()
     }
 }
@@ -66,12 +67,15 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     var answers by mutableStateOf(listOf(0,0,0))
     val advice get() = data.getJSONObject("results").getString(answers.joinToString(""))
     var tab by mutableIntStateOf(0)
+    var filter by mutableStateOf("")
+    val nearby = Nearby(app)
+    var config by mutableStateOf(listOf<String>())
     var query by mutableStateOf("")
     var theme by mutableIntStateOf(prefs.getInt("theme",0))
     var save by mutableStateOf(prefs.getBoolean("save",false))
     var last by mutableStateOf(prefs.getString("last","").orEmpty())
     var running by mutableStateOf(false)
-    private var attempts by mutableStateOf(emptyList<Attempt>())
+    internal var attempts by mutableStateOf(emptyList<Attempt>())
     val samples get() = attempts.map { it.ms }
     val median: Int? get() = ProbeResult.median(samples)
     val summary get() = when {
@@ -103,18 +107,22 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     var band by mutableStateOf("")
     var radio by mutableStateOf("")
     private val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
         override fun onLost(network: Network) = refresh()
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = refresh()
     }
     init { manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper())) }
-    override fun onCleared() { manager.unregisterNetworkCallback(callback) }
+    override fun onCleared() { nearby.clear(); manager.unregisterNetworkCallback(callback) }
 
     fun refresh() {
         val active = manager.activeNetwork
         val caps = manager.getNetworkCapabilities(active)
         val wifi = active?.takeIf { caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
-        if (network != wifi || portal) stop()
+        if (network != wifi || portal) {
+            stop()
+            nearby.clear()
+        }
         network = wifi
         connected = wifi != null
         status = when {
@@ -124,6 +132,17 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             else -> "Internet unconfirmed"
         }
         val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo else null
+        val link = wifi?.let(manager::getLinkProperties)
+        config = buildList {
+            link?.interfaceName?.let { add("Interface · $it") }
+            link?.linkAddresses?.forEach { add("IP · $it") }
+            link?.routes?.filter { it.isDefaultRoute }?.mapNotNull { it.gateway?.hostAddress }?.distinct()?.forEach { add("Gateway · $it") }
+            link?.dnsServers?.forEach { add("DNS · "+it.hostAddress) }
+            link?.mtu?.takeIf { it>0 }?.let { add("MTU · $it bytes") }
+            if (link!=null && Build.VERSION.SDK_INT>=28) add("Private DNS · "+if(link.isPrivateDnsActive) "Active" else "Off")
+            if (link!=null) add("Metered · "+if(manager.isActiveNetworkMetered) "Yes" else "No")
+            info?.linkSpeed?.takeIf { it>0 }?.let { add("Wi-Fi link rate · $it Mbps") }
+        }
         band = when (info?.frequency ?: 0) {
             in 2400..2500 -> "2.4 GHz"
             in 4900..5895 -> "5 GHz"
@@ -159,7 +178,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             }
             running = false
             if (save) {
-                last = DateFormat.getDateTimeInstance().format(Date())+" · "+summary
+                last = (listOf(DateFormat.getDateTimeInstance().format(Date())+" · "+summary)+last.lines().filter { it.isNotBlank() }).take(5).joinToString("\n")
                 prefs.edit().putString("last",last).apply()
             }
         }
@@ -207,7 +226,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
                                 context.startActivity(Intent.createChooser(send,null))
                             },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  Share report") }
-                            if(d.save && d.last.isNotEmpty()) { Heading("Last saved phone check"); Text(d.last) }
+                            if(d.save && d.last.isNotEmpty()) { Heading("Recent phone checks"); Text(d.last) }
                         }
                         4 -> Settings(d)
                     }
@@ -294,6 +313,18 @@ private fun openLink(context: Context, url: String) {
     Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
     Heading("Android · "+d.status)
     if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
+    if(d.config.isNotEmpty()) {
+        var showConfig by remember { mutableStateOf(false) }
+        TextButton({showConfig=!showConfig}){ Text(if(showConfig) "Hide network settings" else "Current network settings") }
+        if(showConfig) d.config.forEach { Text(it,style=MaterialTheme.typography.bodyMedium) }
+    }
+    if(d.attempts.isNotEmpty()) {
+        var expand by remember { mutableStateOf(false) }
+        TextButton({expand=!expand}){ Text("Requests ("+d.attempts.size+") "+if(expand)"−" else "+") }
+        if(expand) d.attempts.forEachIndexed { i,a ->
+            Text(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.ms?.let{"$it ms"},a.failure?.label).joinToString(" · "))
+        }
+    }
     val supported = d.model?.optString("band")
     if ((supported=="single" && d.band=="5 GHz") ||
         (supported in listOf("single","dual") && d.band=="6 GHz")) {
@@ -306,17 +337,35 @@ private fun openLink(context: Context, url: String) {
 
 private fun JSONObject.bands() = when(getString("band")) {
     "single" -> "2.4 GHz only"
+    "listed24" -> "2.4 GHz listed · 5 GHz unclear"
     "dual" -> "2.4 and 5 GHz"
     else -> "Check model variant"
 }
 
 @Composable private fun Devices(d:Doctor) {
+    val nearby=d.nearby
+    DisposableEffect(nearby) { onDispose { nearby.clear() } }
+    Button({ if(nearby.running) nearby.stop() else nearby.start() },enabled=d.connected && !d.portal) {
+        Text(if(nearby.running) "Stop discovery" else "Find nearby displays")
+    }
+    Text(if(!d.connected) "Connect to Wi-Fi to search." else "Look for AirPlay and Google Cast for 15 seconds. Many frames never advertise either service.",style=MaterialTheme.typography.bodySmall)
+    nearby.services.sorted().forEach { Text(it) }
+    if(nearby.note.isNotEmpty()) Text(nearby.note)
     TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
         shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
             focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
-    Text("Compatibility · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
-    val matches = (0 until d.devices.length()).filter { d.devices.getJSONObject(it).getString("name").contains(d.query.trim(),true) }
-    if(matches.isEmpty()) Text("Try the brand name or check your model number.")
+    val options = mapOf("" to "All models","dual" to "Dual band","single" to "2.4 GHz only","listed24" to "2.4 GHz listed","unknown" to "Unspecified")
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        options.forEach { (key,label)-> FilterChip(selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
+    }
+    val tokens=d.query.lowercase().split(Regex("[^a-z0-9]+"))
+    val matches = (0 until d.devices.length()).filter { index ->
+        val device=d.devices.getJSONObject(index)
+        val key=device.getString("name").lowercase().filter { it.isLetterOrDigit() }
+        (d.filter.isEmpty() || d.filter==device.getString("band")) && tokens.all { key.contains(it) }
+    }
+    Text("${matches.size} of ${d.devices.length()} models · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
+    if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text("Clear filters")}
     matches.forEach { i ->
         val device = d.devices.getJSONObject(i)
         ListItem({ Heading(device.getString("name")) },Modifier.clickable {
@@ -365,7 +414,7 @@ private fun JSONObject.bands() = when(getString("band")) {
     Choice(listOf("System","Light","Dark"),d.theme) { d.theme=it;d.prefs.edit().putInt("theme",it).apply() }
     Heading("Privacy")
     Row(verticalAlignment=Alignment.CenterVertically) {
-        Text("Remember last phone check",Modifier.weight(1f))
+        Text("Keep up to five phone checks",Modifier.weight(1f))
         Switch(d.save,{ enabled ->
             d.save=enabled
             if(!enabled) d.last=""

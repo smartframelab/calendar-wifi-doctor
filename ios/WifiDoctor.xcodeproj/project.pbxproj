@@ -158,6 +158,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = LocalNetwork.plist;
                 SWIFT_OBJC_BRIDGING_HEADER = "WifiDoctor/NetworkInfo.h";
                 OTHER_LDFLAGS = "$(inherited) -lresolv";
                 CODE_SIGN_ENTITLEMENTS = "WifiDoctor/WifiDoctor.entitlements";
@@ -183,6 +184,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = LocalNetwork.plist;
                 SWIFT_OBJC_BRIDGING_HEADER = "WifiDoctor/NetworkInfo.h";
                 OTHER_LDFLAGS = "$(inherited) -lresolv";
                 CODE_SIGN_ENTITLEMENTS = "WifiDoctor/WifiDoctor.entitlements";

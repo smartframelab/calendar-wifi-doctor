@@ -18,7 +18,7 @@ assert.match(results['211'], /home delivery recovered/i);
 for (const item of devices) {
   assert.deepEqual(Object.keys(item).sort(), ['band','name']);
   assert.ok(item.name && item.name.length <= 80);
-  assert.ok(['dual', 'single', 'unknown'].includes(item.band));
+  assert.ok(['dual', 'single', 'unknown', 'listed24'].includes(item.band));
 
   const url = new URL('https://smartframelab.com/tools/wifi-compatibility/');
   url.searchParams.set('q', item.name);

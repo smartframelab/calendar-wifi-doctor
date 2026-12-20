@@ -29,7 +29,7 @@
 | Capability | iOS 17+ | Android 8+ |
 | --- | --- | --- |
 | Interface | SwiftUI TabView, NavigationStack, searchable list, Form, Charts | Kotlin, Jetpack Compose Material 3, NavigationBar, search field, menus, Switch |
-| Phone route | Network.framework path monitor, interface, IPv4 address and subnet mask, IPv6 addresses, gateway, system DNS, MTU, Low Data Mode and metering when available | ConnectivityManager default network callback, Android validation and sign-in indication, Wi-Fi settings shortcut |
+| Phone route | Network.framework path monitor, interface, IPv4 address and subnet mask, IPv6 addresses, gateway, system DNS, MTU, Low Data Mode and metering when available | ConnectivityManager default network callback, IP addresses, gateway, DNS, MTU when reported, validation and sign-in indication, Wi-Fi settings shortcut |
 | Radio | Optional network name and security on a signed iPhone. No inferred frequency or signal | Frequency, band guidance and RSSI when Android 12+ exposes WifiInfo |
 | Site check | Ephemeral URLSession, cellular disabled. Expand Requests for HTTP status, DNS, connection, TLS and first-byte timings when available | Requests bound to the selected active Wi-Fi Network |
 | Sharing | ShareLink | ACTION_SEND chooser |
@@ -56,7 +56,11 @@ A detected route change clears the active run. Start again on the new connection
 
 On iPhone, **Show network name and security** can request precise location permission while the app is in use. iOS gates access to Wi-Fi identity behind this permission. The app does not request coordinates. You can decline and still run the check. Network names and local addresses stay out of shared reports. The simulator uses the Mac connection and cannot show radio details. A reused HTTPS connection may have no new DNS or TLS timing.
 
-No account, analytics SDK, discovery, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
+In **Devices**, tap **Find nearby displays** to browse AirPlay and Google Cast services for up to 15 seconds. Allow Local Network access on iPhone when asked. Android uses system network service discovery with target SDK 36. Review local network permission requirements before targeting SDK 37. A permission prompt depends on the platform. Names stay in memory and are excluded from reports. Many frames publish neither service, and guest networks may isolate clients. A missing result cannot tell you whether a frame is offline.
+
+You can keep up to five timestamped check summaries in Settings. Turn history off to clear them. Network addresses and nearby service names stay out of saved summaries.
+
+No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
 
@@ -97,7 +101,7 @@ The optional Python 3 check compares a local website build with the model index,
 | --- | --- | --- |
 | 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
 | 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
-| 0.3 Field checks | **Planned** | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
+| 0.3 Field checks | **In progress** · On-demand AirPlay and Google Cast browsing is available in Devices. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **Planned** | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
 | 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
 | 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
@@ -122,10 +126,11 @@ MIT is proposed for original code. No license has been granted yet. Third-party 
 | Documented devices | 65/65 |
 | Additional Watch records | 19/23 |
 | Searchable display entries, including individual variants | 107 |
-| Band classification | 25/107 (23.4%) · 6 single, 19 dual |
+| Band classification | 30/107 (28.0%) · 7 single, 23 dual |
+| Additional models listing 2.4 GHz without a clear 5 GHz answer | 6 |
 | Router and provider names | 35 |
 | Markets in the SmartFrameLab web catalog | 13 |
 
 Watch pages can overlap reviewed and documented hardware. The counts use distinct registry IDs and exclude software. SlideTag uses Bluetooth, musubi uses USB-C and Reflection uses NFC for the transfer workflows covered here. The calendar clock roundup has no single radio to check. The FotoCube platform overview is software. Router guides count named options, excluding “Other / not sure”.
 
-A lookup entry can help with pairing even when its band is unknown. The 82 unclassified entries include models that mention 2.4 GHz without ruling out 5 GHz. Matching an app or brand does not establish a radio specification. These figures describe documentation coverage, not hardware tests.
+A lookup entry can help with pairing even when its band is unknown. The index has 71 unknown entries. The six partial entries use the separate code `listed24`. Matching an app or brand does not establish a radio specification. These figures describe documentation coverage, not hardware tests.

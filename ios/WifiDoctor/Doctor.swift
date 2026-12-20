@@ -7,6 +7,7 @@ struct Catalog: Decodable {
     var bands: String {
       switch band {
       case "single": "2.4 GHz only"
+      case "listed24": "2.4 GHz listed · 5 GHz unclear"
       case "dual": "2.4 and 5 GHz"
       default: "Check model variant"
       }
