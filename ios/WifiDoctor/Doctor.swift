@@ -26,7 +26,68 @@ struct Catalog: Decodable {
       Data(contentsOf: Bundle.main.url(forResource: "catalog", withExtension: "json")!))
 }
 
+enum Attempt: Equatable {
+  case verified(Int)
+  case timeout, unexpected, siteError, unavailable
+  var milliseconds: Int? {
+    if case .verified(let value) = self { return value }
+    return nil
+  }
+
+  static func measure(_ request: () async throws -> (Data, URLResponse)) async -> Attempt {
+    let start = ProcessInfo.processInfo.systemUptime
+    do {
+      let (data, response) = try await request()
+      let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+      if code >= 400 { return .siteError }
+      guard response.url == ProbeResult.endpoint, ProbeResult.accepts(code, data) else {
+        return .unexpected
+      }
+      return .verified(Int((ProcessInfo.processInfo.systemUptime - start) * 1000))
+    } catch URLError.timedOut { return .timeout } catch { return .unavailable }
+  }
+}
+
 enum ProbeResult {
+  static let endpoint = URL(string: "https://smartframelab.com/wifi-check.txt")!
+  static let count = 6
+  static func summary(_ attempts: [Attempt]) -> String {
+    let times = attempts.compactMap(\.milliseconds)
+    var parts = ["\(times.count) of \(attempts.count) verified"]
+    if let ms = median(times) { parts.append("\(ms) ms median") }
+    for (failure, label) in [
+      (Attempt.timeout, "timed out"), (.unexpected, "unexpected"), (.siteError, "HTTP errors"),
+      (.unavailable, "unreachable"),
+    ] {
+      let total = attempts.filter { $0 == failure }.count
+      if total > 0 {
+        let unit = failure == .siteError && total == 1 ? "HTTP error" : label
+        parts.append("\(total) \(unit)")
+      }
+    }
+    return parts.joined(separator: " · ")
+  }
+
+  static func guidance(_ attempts: [Attempt]) -> String? {
+    if attempts.isEmpty { return "Check how quickly this device reaches SmartFrameLab over Wi-Fi." }
+    if attempts.contains(.unexpected) {
+      return "Open a browser to check for a Wi-Fi sign-in page, then retry."
+    }
+    if attempts.contains(.siteError) {
+      return "The check returned an HTTP error. Try again later."
+    }
+    if attempts.allSatisfy({ $0 == .timeout }) {
+      return "The check timed out. Try another website on this device."
+    }
+    if attempts.allSatisfy({ $0.milliseconds == nil }) {
+      return "Try another website. SmartFrameLab may be unreachable."
+    }
+    if attempts.contains(where: { $0.milliseconds == nil }) {
+      return "Only verified replies count toward the median. Retry in the same spot."
+    }
+    return nil
+  }
+
   static func accepts(_ status: Int?, _ data: Data) -> Bool {
     status == 200 && data.count < 64
       && String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -52,7 +113,8 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
 
 @MainActor final class Doctor: ObservableObject {
   @Published var path: NWPath?
-  @Published var samples: [Int?] = []
+  @Published private(set) var attempts: [Attempt] = []
+  var samples: [Int?] { attempts.map(\.milliseconds) }
   @Published var running = false
   @Published var message = "Connect to Wi-Fi to begin."
   private let monitor = NWPathMonitor()
@@ -60,19 +122,22 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
   var wifi: Bool { path?.status == .satisfied && path?.usesInterfaceType(.wifi) == true }
   var median: Int? { ProbeResult.median(samples) }
   var summary: String {
-    guard !samples.isEmpty else { return message }
-    let count = samples.compactMap { $0 }.count
-    return "\(count) of \(samples.count) replies · "
-      + (median.map { "\($0) ms median" } ?? "No verified reply")
+    if running { return "\(attempts.count) of \(ProbeResult.count) complete" }
+    return attempts.isEmpty ? "No phone check recorded" : ProbeResult.summary(attempts)
   }
+  var hint: String? { wifi && !running ? ProbeResult.guidance(attempts) : nil }
   init() {
     monitor.pathUpdateHandler = { [weak self] newPath in
       Task { @MainActor in
         guard let self else { return }
+        let changed = self.wifi && self.path != newPath
         self.path = newPath
         if !self.wifi {
           self.stop()
           self.message = "Connect to Wi-Fi to begin."
+        } else if changed && (self.running || !self.attempts.isEmpty) {
+          self.stop()
+          self.message = "Network changed. Check again."
         } else if self.samples.isEmpty && !self.running {
           self.message = "Ready to check"
         }
@@ -82,13 +147,13 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
   }
   func stop() {
     task?.cancel()
-    samples = []
+    attempts = []
     running = false
     message = "Check stopped"
   }
   func start() {
     guard wifi, !running else { return }
-    samples = []
+    attempts = []
     running = true
     message = "Checking Wi-Fi…"
     task = Task {
@@ -99,23 +164,21 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
       config.timeoutIntervalForResource = 3
       let session = URLSession(configuration: config, delegate: ProbeDelegate(), delegateQueue: nil)
       defer { session.invalidateAndCancel() }
-      for _ in 0..<6 {
-        let start = ProcessInfo.processInfo.systemUptime
-        var sample: Int?
-        do {
-          let url = URL(string: "https://smartframelab.com/wifi-check.txt")!
-          let (data, response) = try await session.data(from: url)
-          if response.url == url,
-            ProbeResult.accepts((response as? HTTPURLResponse)?.statusCode, data)
-          {
-            sample = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
-          }
-        } catch {}
+      for _ in 0..<ProbeResult.count {
+        let sample = await Attempt.measure {
+          try await session.data(from: ProbeResult.endpoint)
+        }
         guard !Task.isCancelled else { return }
-        samples.append(sample)
+        attempts.append(sample)
       }
       running = false
-      message = median == nil ? "Site check failed" : "Median response"
+      if median == nil {
+        message = "No verified replies"
+      } else if samples.contains(nil) {
+        message = "Some requests failed"
+      } else {
+        message = "Median response"
+      }
     }
   }
 }

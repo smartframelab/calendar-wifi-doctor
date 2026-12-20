@@ -42,6 +42,18 @@
 
 A tap starts six sequential HTTPS GETs to [the website check file](https://smartframelab.com/wifi-check.txt). Only HTTP 200 responses with the expected smartframelab-wifi-ok body count. iOS uses a three-second resource timeout. Android uses three-second connect and read timeouts. The chart uses successful timings, with gaps for missing replies. The median uses the middle successful value or the integer mean of the middle pair. HTTP timing includes service latency and can include connection setup. It cannot measure radio quality, ISP speed or a display's activation latency. A site outage or missing check file can also produce zero replies.
 
+### Read a result
+
+| Result | What to do |
+| --- | --- |
+| 6 of 6 verified | Try delivering a fresh event or photo to the display. This confirms the phone can reach the check file. |
+| Some requests failed | Read the verified count first. A fast median can come from a single reply. Repeat in the same spot. |
+| Unexpected response | Check for a network sign-in page in a browser. A redirect or an unexpected page alone cannot confirm a captive portal. |
+| HTTP error | The endpoint returned an error status. Try again later before changing router settings. |
+| Timed out or unreachable | Try another website on the same Wi-Fi. A failed check alone cannot identify the cause. |
+
+A detected route change clears the active run. Start again on the new connection. Android also pauses checks when its system reports a required network sign-in. iOS relies on observable path changes and may miss a switch between similar networks.
+
 No account, analytics SDK, discovery, location request, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
@@ -58,7 +70,7 @@ xcrun swiftc ios/WifiDoctor/Doctor.swift scripts/ProbeTests.swift -o /tmp/wifi-d
 node scripts/test.mjs
 ~~~
 
-The Swift command-line tests run on macOS. Both native suites cover response validation and median timing with missing replies. Node checks the offline schema, all 64 result combinations and query encoding. None of these tests needs a live router.
+The Swift command-line tests run on macOS. Both native suites simulate timeouts, connection failures, redirects, sign-in pages, HTTP errors and mixed replies. Node checks the offline schema, all 64 result combinations and query encoding. None of these tests needs a live router.
 
 ## Data and web links
 
@@ -69,20 +81,23 @@ Maintainers with a trusted SmartFrameLab website checkout can run the following 
 ~~~sh
 node scripts/refresh.mjs /path/to/web-checkout
 node scripts/test.mjs
+python3 scripts/check_web.py /path/to/web-checkout/dist
 git diff -- shared/catalog.json
 ~~~
 
+The optional Python 3 check compares a local website build with the model index, router names, regional filters and response marker. It does not contact production or copy the guide text.
+
 ## Roadmap
 
-**Status on December 20, 2026** · The first preview runs on both simulators. The next milestone is repeatable network testing.
+**Status on December 20, 2026** · The first preview runs on both simulators. Network tests now cover partial results and distinguish several failure modes.
 
 | Milestone | Progress | What remains |
 | --- | --- | --- |
 | 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
-| 0.2 Reliable results | **In progress** · Both native test suites cover invalid responses, missing replies and median calculations. Redirects are disabled. | Exercise timeouts, captive portals, offline starts and network changes during a run |
+| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
 | 0.3 Field checks | **Planned** | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **Planned** | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
-| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
+| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
 | 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |
 | 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
 

@@ -71,10 +71,21 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     var save by mutableStateOf(prefs.getBoolean("save",false))
     var last by mutableStateOf(prefs.getString("last","").orEmpty())
     var running by mutableStateOf(false)
-    var samples by mutableStateOf(emptyList<Int?>())
+    private var attempts by mutableStateOf(emptyList<Attempt>())
+    val samples get() = attempts.map { it.ms }
     val median: Int? get() = ProbeResult.median(samples)
-    val summary get() = if (samples.isEmpty()) "No phone check recorded" else
-        samples.filterNotNull().size.toString()+" of "+samples.size+" replies · "+(median?.let { "$it ms median" } ?: "No verified reply")
+    val summary get() = when {
+        running -> "${attempts.size} of ${ProbeResult.count} complete"
+        attempts.isEmpty() -> "No phone check recorded"
+        else -> ProbeResult.summary(attempts)
+    }
+    var portal by mutableStateOf(false)
+    val guidance get() = when {
+        portal -> "Open Wi-Fi settings and complete sign-in before checking this network."
+        !connected -> "Choose a Wi-Fi network in Settings to check this phone."
+        running -> "Stay on this Wi-Fi network until the check finishes."
+        else -> ProbeResult.guidance(attempts)
+    }
     val report get() = buildList {
         add("Wi-Fi Doctor")
         add(model?.getString("name") ?: "Display unspecified")
@@ -102,12 +113,13 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         val active = manager.activeNetwork
         val caps = manager.getNetworkCapabilities(active)
         val wifi = active?.takeIf { caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-        if (network != wifi) stop()
+        portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+        if (network != wifi || portal) stop()
         network = wifi
         connected = wifi != null
         status = when {
             wifi == null || caps == null -> "No active Wi-Fi path"
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) -> "Sign in required"
+            portal -> "Sign in required"
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "Internet validated"
             else -> "Internet unconfirmed"
         }
@@ -124,18 +136,26 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     fun stop() {
         job?.cancel()
         running = false
-        samples = emptyList()
+        attempts = emptyList()
     }
     fun start() {
         refresh()
+        if (portal || running) return
         val route = network ?: return
         stop()
         running = true
         job = viewModelScope.launch {
-            repeat(6) {
-                val ms = withContext(Dispatchers.IO) { probe(route) }
+            repeat(ProbeResult.count) {
+                val attempt = withContext(Dispatchers.IO) {
+                    ProbeResult.measure { route.openConnection(java.net.URL(CHECK)) as HttpURLConnection }
+                }
                 ensureActive()
-                samples = samples + listOf(ms)
+                if (manager.activeNetwork != route) {
+                    stop()
+                    refresh()
+                    return@launch
+                }
+                attempts = attempts + attempt
             }
             running = false
             if (save) {
@@ -144,18 +164,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    private fun probe(route: Network): Int? = runCatching {
-        val start = SystemClock.elapsedRealtime()
-        val conn = route.openConnection(java.net.URL(CHECK)) as HttpURLConnection
-        try {
-            conn.connectTimeout = 3000
-            conn.readTimeout = 3000
-            conn.useCaches = false
-            conn.instanceFollowRedirects = false
-            if (conn.responseCode == 200 && conn.inputStream.use { ProbeResult.accepts(conn.responseCode, it) })
-                (SystemClock.elapsedRealtime()-start).toInt() else null
-        } finally { conn.disconnect() }
-    }.getOrNull()
+
 }
 
 @Composable private fun App(d: Doctor) {
@@ -266,21 +275,23 @@ private fun openLink(context: Context, url: String) {
         }
         Heading(when {
             d.running -> "Checking Wi-Fi…"
+            d.portal -> "Sign in to Wi-Fi"
             !d.connected -> "Connect to Wi-Fi to begin"
             d.samples.isEmpty() -> "Ready to check"
-            d.median == null -> "Site check failed"
+            d.median == null -> "No verified replies"
+            d.samples.any { it == null } -> "Some requests failed"
             else -> "Median response"
         })
-        if(d.samples.isNotEmpty()) Text(d.summary)
+        if(d.running || d.samples.isNotEmpty()) Text(d.summary)
         val max = d.samples.filterNotNull().maxOrNull() ?: 0
-        if(max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
+        if(!d.running && max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
             d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
         }
     }
-    Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected) {
+    Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal) {
         Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
     }
-    Text("Six HTTPS requests to SmartFrameLab check this phone. A missing reply can also mean the site is unavailable.",style=MaterialTheme.typography.bodyMedium)
+    Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
     Heading("Android · "+d.status)
     if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
     val supported = d.model?.optString("band")

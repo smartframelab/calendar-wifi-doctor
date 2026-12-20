@@ -101,7 +101,7 @@ struct Home: View {
     .sheet(item: $detail) { DetailSheet(detail: $0) }
     .onChange(of: phase) { if phase == .background && doctor.running { doctor.stop() } }
     .onChange(of: doctor.running) {
-      if save && !doctor.running && doctor.samples.count == 6 {
+      if save && !doctor.running && doctor.samples.count == ProbeResult.count {
         last = Date.now.formatted() + " · " + doctor.summary
       }
     }
@@ -153,17 +153,13 @@ struct Home: View {
             }
           }.frame(width: 116, height: 116)
           Text(doctor.message).font(.title2.bold())
-          if !doctor.running && doctor.median == nil {
-            Text(
-              doctor.samples.isEmpty
-                ? "Check how quickly this device reaches SmartFrameLab over Wi-Fi."
-                : "SmartFrameLab may be unavailable. Try opening another site on this device."
-            )
+          if let hint = doctor.hint {
+            Text(hint)
             .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
           }
-          if !doctor.samples.isEmpty {
+          if doctor.running || !doctor.samples.isEmpty {
             Text(doctor.summary).font(.subheadline).foregroundStyle(.secondary)
-            if doctor.median != nil {
+            if !doctor.running && doctor.median != nil {
               Chart(doctor.samples.indices, id: \.self) { i in
                 BarMark(
                   x: .value("Request", String(i + 1)), y: .value("ms", doctor.samples[i] ?? 0)

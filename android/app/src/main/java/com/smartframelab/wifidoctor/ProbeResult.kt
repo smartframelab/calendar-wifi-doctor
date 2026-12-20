@@ -1,8 +1,66 @@
 package com.smartframelab.wifidoctor
 
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.io.IOException
+
+internal enum class Failure(val label: String) {
+    TIMEOUT("timed out"), UNEXPECTED("unexpected"), SITE("HTTP errors"), UNAVAILABLE("unreachable")
+}
+
+internal data class Attempt(val ms: Int?, val failure: Failure? = null) {
+    init { require((ms == null) != (failure == null)) }
+}
 
 internal object ProbeResult {
+    const val count = 6
+
+    fun measure(open: () -> HttpURLConnection): Attempt {
+        val start = System.nanoTime()
+        try {
+            val connection = open()
+            try {
+                connection.connectTimeout = 3000
+                connection.readTimeout = 3000
+                connection.useCaches = false
+                connection.instanceFollowRedirects = false
+                val code = connection.responseCode
+                if (code >= 400) return Attempt(null, Failure.SITE)
+                if (code != 200 || !connection.inputStream.use { accepts(code, it) })
+                    return Attempt(null, Failure.UNEXPECTED)
+                return Attempt(((System.nanoTime() - start) / 1_000_000).toInt())
+            } finally { connection.disconnect() }
+        } catch (_: SocketTimeoutException) {
+            return Attempt(null, Failure.TIMEOUT)
+        } catch (_: IOException) {
+            return Attempt(null, Failure.UNAVAILABLE)
+        } catch (_: SecurityException) {
+            return Attempt(null, Failure.UNAVAILABLE)
+        }
+    }
+
+    fun summary(attempts: List<Attempt>): String = buildList {
+        val times = attempts.mapNotNull { it.ms }
+        add("${times.size} of ${attempts.size} verified")
+        median(times)?.let { add("$it ms median") }
+        for (failure in Failure.entries) {
+            val total = attempts.count { it.failure == failure }
+            val label = if (total == 1 && failure == Failure.SITE) "HTTP error" else failure.label
+            if (total > 0) add("$total $label")
+        }
+    }.joinToString(" · ")
+
+    fun guidance(attempts: List<Attempt>): String = when {
+        attempts.isEmpty() -> "Check how quickly this phone reaches SmartFrameLab over Wi-Fi."
+        attempts.any { it.failure == Failure.UNEXPECTED } -> "Open a browser to check for a Wi-Fi sign-in page, then retry."
+        attempts.any { it.failure == Failure.SITE } -> "The check returned an HTTP error. Try again later."
+        attempts.all { it.failure == Failure.TIMEOUT } -> "The check timed out. Try another website on this phone."
+        attempts.none { it.ms != null } -> "Try another website. SmartFrameLab may be unreachable."
+        attempts.any { it.failure != null } -> "Only verified replies count toward the median. Retry in the same spot."
+        else -> "All six requests reached SmartFrameLab from this phone."
+    }
+
     fun accepts(status: Int, stream: InputStream): Boolean {
         if (status != 200) return false
         val bytes = ByteArray(64)
