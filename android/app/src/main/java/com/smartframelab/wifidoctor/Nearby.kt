@@ -124,9 +124,10 @@ internal class Nearby(private val context: Context) {
     }
 }
 
-@Composable internal fun NearbyLink(d:Doctor) {
+@Composable internal fun NearbyLink(d:Doctor, trigger: (@Composable (() -> Unit) -> Unit)? = null) {
     var visible by remember { mutableStateOf(false) }
-    TextButton({visible=true}) { Text("Nearby Devices") }
+    if(trigger==null) TextButton({visible=true}) { Text("Nearby Devices") }
+    else trigger {visible=true}
     if(!visible) return
     val nearby=d.nearby
     val context=LocalContext.current

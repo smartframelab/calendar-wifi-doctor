@@ -189,34 +189,131 @@ struct Home: View {
     }.buttonStyle(.plain)
   }
 
+  private enum Tool: String, Identifiable {
+    case network = "Network details"
+    case requests = "Request details"
+    case service = "API test"
+    var id: String { rawValue }
+  }
+  @State private var activeTool: Tool?
+  @StateObject private var networkName = WirelessAccess()
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  private func quickTool(_ name: String, _ icon: String, _ action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 12) {
+        Image(systemName: icon).font(.title2).foregroundStyle(.tint)
+        Text(name).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+      }.panel().contentShape(Rectangle())
+    }.buttonStyle(.plain)
+  }
+
+  private var networkSummary: some View {
+    Button {
+      activeTool = .network
+    } label: {
+      HStack(spacing: 14) {
+        Image(systemName: doctor.wifi ? "wifi" : "wifi.slash").font(.title2).foregroundStyle(.tint)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(
+            doctor.wifi
+              ? (networkName.ssid.isEmpty ? "Current Wi-Fi" : networkName.ssid) : "Wi-Fi offline"
+          ).font(.headline)
+          #if targetEnvironment(simulator)
+            Text(doctor.wifi ? "Simulator · Mac connection" : "No Wi-Fi route")
+              .font(.subheadline).foregroundStyle(.secondary)
+          #else
+            Text(
+              doctor.wifi
+                ? (networkName.security.isEmpty ? "Wi-Fi route active" : networkName.security)
+                : "No Wi-Fi route"
+            )
+            .font(.subheadline).foregroundStyle(.secondary)
+          #endif
+        }
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+      }.panel().contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .onAppear { networkName.update(active: doctor.wifi) }
+      .onChange(of: doctor.path) { networkName.update(active: doctor.wifi) }
+      .onChange(of: phase) { if phase == .active { networkName.update(active: doctor.wifi) } }
+  }
+  private var shortcuts: some View {
+    LazyVGrid(
+      columns: Array(
+        repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
+      spacing: 12
+    ) {
+      quickTool("Nearby Devices", "dot.radiowaves.left.and.right") { nearby = true }
+      quickTool("Hotspot", "personalhotspot") { tab = 2 }
+      quickTool("API test", "chevron.left.forwardslash.chevron.right") { activeTool = .service }
+      quickTool("Network details", "slider.horizontal.3") { activeTool = .network }
+    }
+  }
+  private var gauge: some View {
+    ZStack {
+      Circle().trim(from: 0, to: 0.75).stroke(
+        brandTint.opacity(0.11), style: StrokeStyle(lineWidth: 6, lineCap: .round)
+      ).rotationEffect(.degrees(135))
+      Circle().trim(from: 0, to: 0.75 * CGFloat(doctor.samples.count) / CGFloat(ProbeResult.count))
+        .stroke(brandTint, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(
+          .degrees(135)
+        )
+        .animation(.easeOut(duration: 0.25), value: doctor.samples.count)
+      if doctor.running {
+        ProgressView().controlSize(.large)
+      } else if let ms = doctor.median {
+        VStack(spacing: 0) {
+          Text("\(ms)").font(.system(size: 32, weight: .semibold, design: .rounded))
+          Text("ms").foregroundStyle(.secondary)
+        }
+      } else {
+        Image(systemName: doctor.samples.isEmpty ? "wifi" : "network.slash").font(
+          .system(size: 40, weight: .medium)
+        ).foregroundStyle(.tint)
+      }
+    }.frame(width: 116, height: 116)
+  }
+  private var responseChart: some View {
+    Chart(doctor.samples.indices, id: \.self) { i in
+      if let ms = doctor.samples[i] {
+        LineMark(
+          x: .value("Request", i), y: .value("ms", ms),
+          series: .value("Run", doctor.samples.prefix(i).filter { $0 == nil }.count)
+        ).foregroundStyle(brandTint)
+        PointMark(x: .value("Request", i), y: .value("ms", ms)).foregroundStyle(brandTint)
+      }
+    }.chartXScale(domain: 0...ProbeResult.count - 1).chartXAxis(.hidden).chartYAxis(.hidden).frame(
+      width: 185, height: 40)
+  }
   var check: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        VStack(alignment: .leading, spacing: 2) {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack {
           LabSignature()
-          Text("Wi-Fi Doctor").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+          Spacer()
+          Button {
+            tab = 4
+          } label: {
+            Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44)
+          }
+          .accessibilityLabel("Open settings").foregroundStyle(.primary)
         }
-        if let path = doctor.path {
-          CurrentNetwork(path: path, wifi: doctor.wifi).panel()
+        HStack {
+          Text("Wi-Fi Doctor").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+          Spacer()
+          Button(model == nil ? "Choose display" : "My display") { tab = 1 }.font(
+            .subheadline.weight(.medium))
         }
+        networkSummary
         if doctor.hosting && !doctor.wifi {
           checkRow("Record hotspot delivery", icon: "personalhotspot", destination: 2).panel()
         } else {
           VStack(spacing: 12) {
-            ZStack {
-              Circle().fill(.tint.opacity(0.07))
-              if doctor.running {
-                ProgressView().controlSize(.large)
-              } else if let ms = doctor.median {
-                VStack(spacing: 0) {
-                  Text("\(ms)").font(.system(size: 36, weight: .semibold, design: .rounded))
-                  Text("ms").foregroundStyle(.secondary)
-                }
-              } else {
-                Image(systemName: doctor.samples.isEmpty ? "wifi" : "network.slash")
-                  .font(.system(size: 44, weight: .medium)).foregroundStyle(.tint)
-              }
-            }.frame(width: 116, height: 116)
+            gauge
             Text(doctor.message).font(.title2.bold())
             if let hint = doctor.hint {
               Text(hint)
@@ -224,14 +321,8 @@ struct Home: View {
             }
             if doctor.running || !doctor.samples.isEmpty {
               CopyResult(value: doctor.summary)
-              if !doctor.running && doctor.median != nil {
-                Chart(doctor.samples.indices, id: \.self) { i in
-                  BarMark(
-                    x: .value("Request", String(i + 1)), y: .value("ms", doctor.samples[i] ?? 0)
-                  )
-                  .foregroundStyle(.tint).cornerRadius(4)
-                }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 176, height: 42)
-              }
+              if doctor.median != nil { responseChart }
+              if !doctor.running { Button("Request details ›") { activeTool = .requests } }
             }
             Button {
               doctor.running ? doctor.stop() : doctor.start()
@@ -247,19 +338,40 @@ struct Home: View {
             }
           }.frame(maxWidth: .infinity).multilineTextAlignment(.center).panel()
         }
-        if !doctor.details.isEmpty {
-          connectionBreakdown.panel()
+        shortcuts
+        if save, let recent = last.split(separator: "\n").first {
+          Button {
+            tab = 3
+          } label: {
+            VStack(alignment: .leading, spacing: 6) {
+              Text("Last check  ›").font(.headline)
+              Text(String(recent)).font(.subheadline).foregroundStyle(.secondary)
+            }.panel()
+          }.buttonStyle(.plain)
         }
-        ServiceCheck(available: doctor.wifi && !doctor.running).panel()
-        VStack(alignment: .leading, spacing: 3) {
-          Text("Your display").font(.headline)
-          checkRow(model?.name ?? "Choose a display", icon: "display", destination: 1)
-          nearbyButton
-          checkRow("Compare with a hotspot", icon: "personalhotspot", destination: 2)
-        }.panel()
-      }.frame(maxWidth: 560, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 10)
+      }.frame(maxWidth: 560, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 10)
     }.background(Color(uiColor: .systemGroupedBackground))
+      .sheet(item: $activeTool, onDismiss: { networkName.update(active: doctor.wifi) }) { tool in
+        NavigationStack {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+              switch tool {
+              case .network:
+                if let path = doctor.path {
+                  CurrentNetwork(path: path, wifi: doctor.wifi)
+                } else {
+                  Text("Waiting for a network route.")
+                }
+              case .requests: connectionBreakdown
+              case .service:
+                if !doctor.wifi { Text("Connect to Wi-Fi to send a request.") }
+                ServiceCheck(available: doctor.wifi && !doctor.running)
+              }
+            }.padding(20)
+          }.navigationTitle(tool.rawValue).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { activeTool = nil } }
+        }.tint(brandTint).presentationDragIndicator(.visible)
+      }
   }
 
   private var connectionBreakdown: some View {

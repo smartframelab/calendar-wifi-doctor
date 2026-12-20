@@ -1,6 +1,10 @@
 package com.smartframelab.wifidoctor
 
 import android.app.Application
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest.permission.ACCESS_FINE_LOCATION
@@ -298,8 +302,10 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                 val scroll = rememberScrollState()
                 Column(Modifier.padding(insets).fillMaxSize().then(if(d.tab==1) Modifier else Modifier.verticalScroll(scroll)).imePadding()
                     .padding(horizontal=16.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    if (d.tab == 0) LabSignature()
-                    Row(verticalAlignment=Alignment.CenterVertically) {
+                    if (d.tab == 0) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                        LabSignature()
+                        IconButton({d.tab=4}) { Icon(Icons.Default.Settings,"Open settings") }
+                    } else Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                         if(d.tab==4) ThemeMenu(d)
                     }
@@ -388,17 +394,66 @@ private fun openLink(context: Context, url: String) {
     TextButton({ openLink(context, url) }) { Text("$text ↗") }
 }
 
+@Composable private fun QuickTool(title:String,icon:Int,open:()->Unit) {
+    Surface(onClick=open,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Icon(androidx.compose.ui.res.painterResource(icon),null,Modifier.size(25.dp),tint=MaterialTheme.colorScheme.primary)
+            Text(title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable private fun ResponseChart(samples:List<Int?>) {
+    val accent=MaterialTheme.colorScheme.primary
+    val max=samples.filterNotNull().maxOrNull()?.coerceAtLeast(1) ?: return
+    Canvas(Modifier.fillMaxWidth(.78f).height(38.dp)) {
+        var prev:Offset?=null
+        samples.forEachIndexed { index,value ->
+            val point=if(value==null) null else Offset(index*size.width/(ProbeResult.count-1),size.height*(1f-value.toFloat()/max))
+            if(point!=null) {
+                prev?.let {drawLine(accent,it,point,2.dp.toPx(),StrokeCap.Round)}
+                drawCircle(accent,3.dp.toPx(),point)
+            }
+            prev=point
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Check(d:Doctor) {
-    val accent = MaterialTheme.colorScheme.primary
-    CurrentWifi(d)
+    val accent=MaterialTheme.colorScheme.primary
+    var sheet by remember { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text("Wi-Fi Doctor",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+        TextButton({d.tab=1}) { Text(if(d.model==null) "Choose display" else "My display") }
+    }
+    Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+        Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
+            Column(Modifier.weight(1f)) {
+                Heading(d.ssid.ifBlank { if(d.connected) "Current Wi-Fi" else "Wi-Fi offline" })
+                Text(listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("›",fontSize=24.sp)
+        }
+    }
+    if(d.hosting && !d.connected) {
+        Button({d.tab=2},Modifier.fillMaxWidth()) {Text("Record hotspot delivery")}
+    }
     if (!d.hosting || d.connected) Panel {
-        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(120.dp).background(accent.copy(alpha=.065f),CircleShape),contentAlignment=Alignment.Center) {
+            val fraction by animateFloatAsState(d.samples.size.toFloat()/ProbeResult.count,label="Request progress")
+            Box(Modifier.size(124.dp),contentAlignment=Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                    val stroke=Stroke(6.dp.toPx(),cap=StrokeCap.Round)
+                    drawArc(accent.copy(alpha=.10f),135f,270f,false,style=stroke)
+                    if(fraction>0) drawArc(accent,135f,270f*fraction,false,style=stroke)
+                }
                 when {
-                    d.running -> CircularProgressIndicator()
+                    d.running -> CircularProgressIndicator(Modifier.size(36.dp))
                     d.median != null -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(d.median.toString(),fontSize=48.sp,fontWeight=FontWeight.SemiBold)
+                        Text(d.median.toString(),fontSize=32.sp,fontWeight=FontWeight.SemiBold)
                         Text("ms")
                     }
                     else -> Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(56.dp),tint=accent)
@@ -414,23 +469,49 @@ private fun openLink(context: Context, url: String) {
                 else -> "Median response"
             })
             if(d.running || d.samples.isNotEmpty()) CopyLine(d.summary)
-            val max = d.samples.filterNotNull().maxOrNull() ?: 0
-            if(!d.running && max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
-                d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
-            }
+            if(d.samples.isNotEmpty()) ResponseChart(d.samples)
+            if(!d.running && d.attempts.isNotEmpty()) TextButton({sheet="Requests"}) {Text("Request details  ›")}
         }
         Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal && !d.checkingService) {
             Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
         }
-        Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
+        Text(d.guidance,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text("Open network details") }
     }
-    if(d.attempts.isNotEmpty()) Panel {
+    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices",R.drawable.tool_nearby,open) } }
+        Box(Modifier.weight(1f)) { QuickTool("Hotspot",R.drawable.tool_hotspot){d.tab=2} }
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { QuickTool("API test",R.drawable.tool_api){sheet="Service"} }
+        Box(Modifier.weight(1f)) { QuickTool("Network details",R.drawable.tool_network){sheet="Network"} }
+    }
+    if(d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp)) { Heading("Last check  ›"); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
+    }
+    if(sheet.isNotEmpty()) ModalBottomSheet(onDismissRequest={sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(bottom=20.dp)) {
+            when(sheet) {
+                "Network" -> CurrentWifi(d)
+                "Requests" -> Requests(d)
+                else -> ServiceCheck(d)
+            }
+            TextButton({sheet=""},Modifier.align(Alignment.End).padding(end=16.dp)){Text("Done")}
+        }
+    }
+}
+
+@Composable private fun Requests(d:Doctor) {
+    Panel {
         Heading("Requests · "+d.attempts.size)
         CopyLine("GET "+CHECK)
         d.attempts.forEachIndexed { i,a ->
             CopyLine(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.elapsed?.let{"$it ms"},a.reason ?: a.failure?.label ?: "Verified").joinToString(" · "))
         }
     }
+}
+
+@Composable private fun ServiceCheck(d:Doctor) {
     Panel {
         Heading("Test a service")
         var address by remember { mutableStateOf("") }
@@ -438,15 +519,12 @@ private fun openLink(context: Context, url: String) {
         val url=ProbeResult.serviceURL(address)
         TextField(address,{address=it; d.service=""},Modifier.fillMaxWidth(),singleLine=true,enabled=!d.checkingService,
             label={Text("HTTPS address")},placeholder={Text("https://example.com/health")})
+        if(!d.connected || d.portal) Text(d.guidance)
         Text("One GET request. Use a public health endpoint without credentials or query parameters.",style=MaterialTheme.typography.bodySmall)
         Button({d.testService(address)},enabled=url!=null && d.connected && !d.portal && !d.running && !d.checkingService) {
             Text(if(d.checkingService) "Checking…" else "Send GET")
         }
         if(d.service.isNotEmpty()) CopyLine(d.service)
-    }
-    Panel {
-        TextButton({ d.tab=2 }) { Text(if(d.hosting) "Record hotspot delivery →" else "Using a phone hotspot? →") }
-        if(d.connected) NearbyLink(d)
     }
 }
 

@@ -5,14 +5,14 @@
 [SmartFrameLab](https://smartframelab.com/) · [Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot guide](https://smartframelab.com/guides/digital-frame-wifi-hotspot/) · [Build locally](#build-locally) · [Roadmap](#roadmap)
 
 <p align="center">
-  <a href="docs/screenshots/android-results.webp"><img src="docs/screenshots/android-results.webp" width="31%" alt="Android request timings with six verified replies and individual HTTP results"></a>
+  <a href="docs/screenshots/android-home.webp"><img src="docs/screenshots/android-home.webp" width="31%" alt="Android Check with current Wi-Fi, a progress gauge and four quick tools"></a>
   &nbsp;
   <a href="docs/screenshots/ios-devices.webp"><img src="docs/screenshots/ios-devices.webp" width="31%" alt="iOS model list in dark mode with an alphabetical index"></a>
   &nbsp;
   <a href="docs/screenshots/android-hotspot.webp"><img src="docs/screenshots/android-hotspot.webp" width="31%" alt="Android hotspot host mode skips the phone probe and records delivery on the display"></a>
 </p>
 
-*Preview 0.3.0 on the Android emulator and iOS simulator. Select an image to enlarge it. The response times come from one emulator run.*
+*Preview 0.3.0 on the Android emulator and iOS simulator. Select an image to enlarge it.*
 
 **Developer preview 0.3.0** · iOS 17+ and Android 8+ · Private repository
 
@@ -81,7 +81,17 @@ Only announced service names are displayed. The app never connects to those serv
 
 *Android network details and device filters alongside iOS settings. All visible network addresses belong to the emulator.*
 
-**Current Wi-Fi** shows available connection details directly. Android may require precise location permission and enabled location services to reveal the network name. The app does not read coordinates. Tap a copy icon to put selected details on your local clipboard. Take care when pasting network details.
+<p align="center">
+  <a href="docs/screenshots/android-results.webp"><img src="docs/screenshots/android-results.webp" width="34%" alt="Five verified replies and a gap in the response chart"></a>
+  &nbsp;
+  <a href="docs/screenshots/android-requests.webp"><img src="docs/screenshots/android-requests.webp" width="34%" alt="Request details showing the fourth request timed out"></a>
+</p>
+
+*One Android emulator run. The gauge tracks completed requests. The gap marks a timeout. Only the five verified replies count toward the median.*
+
+Tap **Current Wi-Fi** or **Network details** for addresses, gateway and DNS. **API test** opens the single-request tool. After a check, **Request details** shows the individual replies. With local history enabled, tap **Last check** to open the report.
+
+Android may require precise location permission and enabled location services to reveal the network name. The app does not read coordinates. Tap a copy icon to put selected details on your local clipboard. Take care when pasting network details.
 
 **Test a service** sends one Wi-Fi GET to the HTTPS endpoint you enter. Use a public health path without credentials, query parameters or fragments. Redirects are not followed. Status, response content type and elapsed time are separate from the six checks. Custom URLs and results stay out of history and shared reports. About links open in your browser.
 
