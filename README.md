@@ -12,15 +12,19 @@
   <img src="docs/screenshots/android-hotspot.webp" width="32%" alt="Android Hotspot screen for Aura Carver with links to the model details and router guide">
 </p>
 
-*From left to right — the iOS phone check, Android model lookup and Android hotspot comparison. Captured on simulators.*
+*From left to right — the iOS phone check, Android model lookup and Android hotspot comparison. Earlier simulator previews.*
 
-**Developer preview 0.2.0** · iOS 17+ and Android 8+ · Private repository
+**Developer preview 0.3.0** · iOS 17+ and Android 8+ · Private repository
+
+[SmartFrameLab projects](https://smartframelab.com/about/#projects) · [Mobile preview](https://smartframelab.com/tools/wifi-compatibility/#native-app)
 
 ## Try a home and hotspot comparison
 
 1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
 2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
-3. In **Hotspot**, try the same action at the same location on home Wi-Fi, a second phone's protected cellular hotspot, then home Wi-Fi again. Turn the hotspot off and send a fresh photo or calendar event. Record each outcome manually. Changing the model clears the three answers.
+3. In **Hotspot**, try home Wi-Fi, a protected cellular hotspot, then home Wi-Fi again. Keep the display in one place. Send a new item each time. With a second phone providing the hotspot, you can join each network and run an optional phone check.
+   - If this phone provides the hotspot, select **This phone hosts the hotspot**. Record delivery on the display directly. No Wi-Fi probe or Nearby Devices search is needed. Mobile data charges may apply.
+   - Changing the hotspot source clears its previous result. Changing the router or display clears all three stages.
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
@@ -118,14 +122,14 @@ The optional Python 3 check compares a local website build with the model index,
 
 ## Roadmap
 
-**Status on December 20, 2026** · Preview 0.2.0 runs on both simulators. The remaining field checks require physical devices.
+**Status on December 20, 2026** · On Samsung SM-S9180, the home Wi-Fi step received six valid replies. The host-mode switch skipped the hotspot probe. Display delivery still needs a physical frame. Preview 0.3.0 includes separate phone measurements for each network and manual hotspot delivery.
 
 | Milestone | Progress | What remains |
 | --- | --- | --- |
 | 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
 | 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
 | 0.2 Nearby Devices | **Implemented** · Native screens, separate service status, countdown, interruption handling and retry. Start, stop, retry and automatic finish exercised on both simulators. | Verify iPhone permission denial and recovery, discover a real receiver, then repeat on guest Wi-Fi. |
-| 0.3 Field checks | **In progress** · Phone and display checks are separate. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
+| 0.3 Field checks | **In progress** · Each stage keeps its own last completed phone check. When the phone supplies the hotspot, only the display result is recorded for that stage. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **In progress** · Nearby Devices includes accessible status headings and a scrollable layout. | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
 | 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |
 | 0.6 Open-source readiness | **In progress** · Build instructions, screenshots and index checks are included. | Review data rights, license, notices, security policy, signing, app icons and clean-checkout CI builds |

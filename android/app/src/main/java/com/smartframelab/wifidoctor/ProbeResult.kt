@@ -15,6 +15,9 @@ internal data class Attempt(val ms: Int?, val failure: Failure? = null, val code
 
 internal object ProbeResult {
     const val count = 6
+    fun reportLine(stage:String, delivery:String, phone:String?):String =
+        stage+"\nPhone · "+(phone ?: "No step check")+"\nDisplay · "+delivery
+
 
     fun measure(open: () -> HttpURLConnection): Attempt {
         val start = System.nanoTime()

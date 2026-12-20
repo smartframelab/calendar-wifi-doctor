@@ -7,6 +7,12 @@ import Foundation
     precondition(NearbyOutcome.finished(denied: false, unavailable: false, count: 0) == .empty)
     precondition(NearbyOutcome.finished(denied: false, unavailable: false, count: 1) == .found)
     precondition(NearbyOutcome.stopped.title != NearbyOutcome.empty.title)
+    precondition(
+      ProbeResult.reportLine("Home", "Worked", nil)
+        == "Home\nPhone · No step check\nDisplay · Worked")
+    precondition(
+      ProbeResult.reportLine("Hotspot", "Failed", "6 of 6 verified")
+        == "Hotspot\nPhone · 6 of 6 verified\nDisplay · Failed")
     let body = Data("smartframelab-wifi-ok\n".utf8)
     precondition(ProbeResult.accepts(200, body))
     for status in [204, 301, 302, 403, 500] { precondition(!ProbeResult.accepts(status, body)) }

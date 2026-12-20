@@ -50,6 +50,10 @@ enum Attempt: Equatable {
 }
 
 enum ProbeResult {
+  static func reportLine(_ stage: String, _ delivery: String, _ phone: String?) -> String {
+    stage + "\nPhone · " + (phone ?? "No step check") + "\nDisplay · " + delivery
+  }
+
   static let endpoint = URL(string: "https://smartframelab.com/wifi-check.txt")!
   static let count = 6
   static func summary(_ attempts: [Attempt]) -> String {
@@ -171,6 +175,15 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
     return first
   }
   var samples: [Int?] { attempts.map(\.milliseconds) }
+  @Published private(set) var testingStep: Int?
+  @Published var hosting = false {
+    didSet { if oldValue != hosting { snapshots[1] = nil } }
+  }
+  @Published private(set) var snapshots: [Int: String] = [:]
+  func clearComparison() {
+    if testingStep != nil { stop() }
+    snapshots.removeAll()
+  }
   @Published var running = false
   @Published var message = "Connect to Wi-Fi to begin."
   private let monitor = NWPathMonitor()
@@ -220,13 +233,16 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
   }
   func stop() {
     task?.cancel()
+    testingStep = nil
     details = []
     attempts = []
     running = false
     message = "Check stopped"
   }
-  func start() {
+  func start(step: Int? = nil) {
+    if hosting && step == 1 { return }
     guard wifi, !running else { return }
+    testingStep = step
     details = []
     attempts = []
     running = true
@@ -261,6 +277,10 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
         attempts.append(sample)
       }
       running = false
+      if let step {
+        snapshots[step] = Date.now.formatted(date: .omitted, time: .standard) + " · " + summary
+      }
+      testingStep = nil
       if let code = statusCode, code >= 400 {
         message = "Check endpoint · HTTP \(code)"
       } else if median == nil {

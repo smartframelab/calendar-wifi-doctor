@@ -16,6 +16,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -65,7 +67,24 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val model get() = devices.optJSONObject(index)
     val web get() = model?.let { WEB + "?q=" + Uri.encode(it.getString("name")) } ?: WEB
     var answers by mutableStateOf(listOf(0,0,0))
-    val advice get() = data.getJSONObject("results").getString(answers.joinToString(""))
+    var testingStep by mutableIntStateOf(-1)
+        private set
+    private val snapshots = mutableStateMapOf<Int,String>()
+    var hosting by mutableStateOf(false)
+        private set
+    fun changeHost(value:Boolean) {
+        if (running || value == hosting) return
+        hosting = value
+        snapshots.remove(1)
+        answers = answers.toMutableList().apply { set(1,0) }
+    }
+    fun stepResult(i:Int) = snapshots[i]
+    fun clearComparison() {
+        if (testingStep >= 0) stop()
+        answers=listOf(0,0,0)
+        snapshots.clear()
+    }
+    val advice get() = if(hosting && answers[1]==0) "Send a photo over the hotspot. Record whether it arrives on the display." else data.getJSONObject("results").getString(answers.joinToString(""))
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
     internal val nearby = Nearby(app)
@@ -97,8 +116,11 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val report get() = buildList {
         add("Wi-Fi Doctor")
         add(model?.getString("name") ?: "Display unspecified")
-        add("Phone check: $summary")
-        answers.forEachIndexed { i, answer -> add(stages.getJSONObject(i).getString("name")+" · "+outcomes.getString(answer)) }
+        if(hosting) add("Hotspot on this phone · hotspot probe skipped") else if(snapshots.isEmpty()) add("Current phone check: $summary") else add("Network labels chosen manually")
+        answers.forEachIndexed { i, answer ->
+            val label=stages.getJSONObject(i).getString("name")
+            add(ProbeResult.reportLine(label,outcomes.getString(answer),snapshots[i]))
+        }
         add(advice)
         add(web)
     }.joinToString("\n\n")
@@ -158,14 +180,17 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     }
     fun stop() {
         job?.cancel()
+        testingStep=-1
         running = false
         attempts = emptyList()
     }
-    fun start() {
+    fun start(step:Int = -1) {
+        if (hosting && step == 1) return
         refresh()
         if (portal || running) return
         val route = network ?: return
         stop()
+        testingStep=step
         running = true
         job = viewModelScope.launch {
             repeat(ProbeResult.count) {
@@ -181,6 +206,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                 attempts = attempts + attempt
             }
             running = false
+            if(step>=0) snapshots[step]=DateFormat.getTimeInstance().format(Date())+" · "+summary
+            testingStep=-1
             if (save) {
                 last = (listOf(DateFormat.getDateTimeInstance().format(Date())+" · "+summary)+last.lines().filter { it.isNotBlank() }).take(5).joinToString("\n")
                 prefs.edit().putString("last",last).apply()
@@ -192,8 +219,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
 
 @Composable private fun App(d: Doctor) {
     val dark = d.theme == 2 || (d.theme == 0 && isSystemInDarkTheme())
-    val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF121214))
-        else lightColorScheme(primary=Color(0xFFCC0018),background=Color.White,surface=Color.White)
+    val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF202024))
+        else lightColorScheme(primary=Color(0xFFCC0018),background=Color(0xFFF4F4F7),surface=Color.White)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
         val window = (view.context as? ComponentActivity)?.window
@@ -216,7 +243,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         }) { insets ->
             key(d.tab) {
                 Column(Modifier.padding(insets).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
-                    .padding(horizontal=24.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                    .padding(horizontal=16.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     if (d.tab == 0) LabSignature()
                     Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                     val context = LocalContext.current
@@ -225,18 +252,40 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                         1 -> Devices(d)
                         2 -> Hotspot(d)
                         3 -> {
-                            Text(d.report)
+                            Panel {
+                                Heading(d.model?.getString("name") ?: "Display delivery")
+                                Text(d.advice)
+                                if(d.hosting) Text("Hotspot on this phone · probe skipped",color=colors.primary)
+                            }
+                            Panel {
+                                repeat(3) { i ->
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Text(d.stages.getJSONObject(i).getString("name"), Modifier.weight(1f))
+                                        Text(if(d.answers[i]==0) "Display untested" else d.outcomes.getString(d.answers[i]),fontWeight=FontWeight.SemiBold)
+                                    }
+                                    d.stepResult(i)?.let { Text("Phone · "+it,style=MaterialTheme.typography.bodySmall) }
+                                }
+                                var preview by remember { mutableStateOf(false) }
+                                TextButton({ preview=!preview }) { Text(if(preview) "Hide details" else "Preview shared text") }
+                                if (preview) Text(d.report)
+                            }
                             Button({
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
                                 context.startActivity(Intent.createChooser(send,null))
                             },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  Share report") }
-                            if(d.save && d.last.isNotEmpty()) { Heading("Recent phone checks"); Text(d.last) }
+                            if(d.save && d.last.isNotEmpty()) { Panel { Heading("Recent phone checks"); Text(d.last) } }
                         }
                         4 -> Settings(d)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
+    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
     }
 }
 
@@ -284,60 +333,66 @@ private fun openLink(context: Context, url: String) {
 
 @Composable private fun Check(d:Doctor) {
     val accent = MaterialTheme.colorScheme.primary
-    TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(166.dp).background(accent.copy(alpha=.065f),CircleShape),contentAlignment=Alignment.Center) {
-            when {
-                d.running -> CircularProgressIndicator()
-                d.median != null -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(d.median.toString(),fontSize=48.sp,fontWeight=FontWeight.SemiBold)
-                    Text("ms")
+    if (!d.hosting || d.connected) Panel {
+        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
+        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(120.dp).background(accent.copy(alpha=.065f),CircleShape),contentAlignment=Alignment.Center) {
+                when {
+                    d.running -> CircularProgressIndicator()
+                    d.median != null -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text(d.median.toString(),fontSize=48.sp,fontWeight=FontWeight.SemiBold)
+                        Text("ms")
+                    }
+                    else -> Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(56.dp),tint=accent)
                 }
-                else -> Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(74.dp),tint=accent)
+            }
+            Heading(when {
+                d.running -> "Checking Wi-Fi…"
+                d.portal -> "Sign in to Wi-Fi"
+                !d.connected -> "Wi-Fi offline"
+                d.samples.isEmpty() -> "Ready to check"
+                d.median == null -> "No verified replies"
+                d.samples.any { it == null } -> "Some requests failed"
+                else -> "Median response"
+            })
+            if(d.running || d.samples.isNotEmpty()) Text(d.summary)
+            val max = d.samples.filterNotNull().maxOrNull() ?: 0
+            if(!d.running && max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
+                d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
             }
         }
-        Heading(when {
-            d.running -> "Checking Wi-Fi…"
-            d.portal -> "Sign in to Wi-Fi"
-            !d.connected -> "Connect to Wi-Fi to begin"
-            d.samples.isEmpty() -> "Ready to check"
-            d.median == null -> "No verified replies"
-            d.samples.any { it == null } -> "Some requests failed"
-            else -> "Median response"
-        })
-        if(d.running || d.samples.isNotEmpty()) Text(d.summary)
-        val max = d.samples.filterNotNull().maxOrNull() ?: 0
-        if(!d.running && max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
-            d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
+        Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal) {
+            Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
         }
+        Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
     }
-    Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal) {
-        Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
+    Panel {
+        TextButton({ d.tab=2 }) { Text(if(d.hosting) "Record hotspot delivery →" else "Using a phone hotspot? →") }
+        if(d.connected) NearbyLink(d)
     }
-    Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
-    Heading("Android · "+d.status)
-    if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
-    if(d.config.isNotEmpty()) {
-        var showConfig by remember { mutableStateOf(false) }
-        TextButton({showConfig=!showConfig}){ Text(if(showConfig) "Hide network settings" else "Current network settings") }
-        if(showConfig) d.config.forEach { Text(it,style=MaterialTheme.typography.bodyMedium) }
-    }
-    if(d.attempts.isNotEmpty()) {
-        var expand by remember { mutableStateOf(false) }
-        TextButton({expand=!expand}){ Text("Requests ("+d.attempts.size+") "+if(expand)"−" else "+") }
-        if(expand) d.attempts.forEachIndexed { i,a ->
-            Text(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.ms?.let{"$it ms"},a.failure?.label).joinToString(" · "))
+    Panel {
+        Heading("Android · "+d.status)
+        if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
+        if(d.config.isNotEmpty()) {
+            var showConfig by remember { mutableStateOf(false) }
+            TextButton({showConfig=!showConfig}){ Text(if(showConfig) "Hide network settings" else "Current network settings") }
+            if(showConfig) d.config.forEach { Text(it,style=MaterialTheme.typography.bodyMedium) }
         }
-    }
-    val supported = d.model?.optString("band")
-    if ((supported=="single" && d.band=="5 GHz") ||
+        if(d.attempts.isNotEmpty()) {
+            var expand by remember { mutableStateOf(false) }
+            TextButton({expand=!expand}){ Text("Requests ("+d.attempts.size+") "+if(expand)"−" else "+") }
+            if(expand) d.attempts.forEachIndexed { i,a ->
+                Text(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.ms?.let{"$it ms"},a.failure?.label).joinToString(" · "))
+            }
+        }
+        val supported = d.model?.optString("band")
+        if ((supported=="single" && d.band=="5 GHz") ||
         (supported in listOf("single","dual") && d.band=="6 GHz")) {
-        Text("This phone uses "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
+            Text("This phone uses "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
+        }
+        val context = LocalContext.current
+        TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
     }
-    val context = LocalContext.current
-    TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
-    NearbyLink(d)
-    TextButton({ d.tab=2 }) { Text("Compare with a hotspot →") }
 }
 
 private fun JSONObject.bands() = when(getString("band")) {
@@ -348,10 +403,10 @@ private fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Devices(d:Doctor) {
-    NearbyLink(d)
+    if(d.connected) Panel { NearbyLink(d) }
     TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
-        shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
-            focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
+    shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
+    focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
     val options = mapOf("" to "All models","dual" to "Dual band","single" to "2.4 GHz only","listed24" to "2.4 GHz listed","unknown" to "Unspecified")
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         options.forEach { (key,label)-> FilterChip(selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
@@ -366,8 +421,8 @@ private fun JSONObject.bands() = when(getString("band")) {
     if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text("Clear filters")}
     matches.forEach { i ->
         val device = d.devices.getJSONObject(i)
-        ListItem({ Heading(device.getString("name")) },Modifier.clickable {
-            if(d.index!=i) d.answers=listOf(0,0,0)
+        ListItem({ Heading(device.getString("name")) },Modifier.clip(RoundedCornerShape(24.dp)).clickable {
+            if(d.index!=i) d.clearComparison()
             d.index=i
             d.query=""
             d.tab=2
@@ -386,53 +441,95 @@ private fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Hotspot(d:Doctor) {
-    TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
-    d.model?.let { model ->
-        Heading(model.bands())
-        DetailLink("View model details", d.web)
+    Panel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("This phone hosts the hotspot",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+            Switch(d.hosting,{ d.changeHost(it) },enabled=!d.running)
+        }
+        Text(if(d.hosting) "Join the display to your phone’s hotspot. Send a photo or event and record the result below. Mobile data may apply."
+        else "Using another phone’s hotspot? Join it on both devices. Phone checks are optional.",style=MaterialTheme.typography.bodyMedium)
     }
-    Heading("Router")
-    Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){d.router=it}
-    DetailLink("View router guide", WEB, d.routers.getJSONObject(d.router).getString("name"))
-    repeat(3) { i ->
-        val stage = d.stages.getJSONObject(i)
-        Heading(stage.getString("name"))
-        Text(stage.getString("tip"))
-        Choice(List(4){d.outcomes.getString(it)},d.answers[i]) { value ->
-            d.answers=d.answers.toMutableList().apply { set(i,value) }
+    Panel {
+        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
+        d.model?.let { model ->
+            Heading(model.bands())
+            DetailLink("View model details", d.web)
+        }
+        var routerOpen by remember { mutableStateOf(false) }
+        TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) "Hide router" else "Router options") }
+        if(routerOpen) {
+            Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){if(d.router!=it) d.clearComparison();d.router=it}
+            DetailLink("View router guide", WEB, d.routers.getJSONObject(d.router).getString("name"))
         }
     }
-    Heading(d.advice)
-    Button({ d.tab=3 }) { Text("Preview report") }
-    TextButton({ d.answers=listOf(0,0,0) }) { Text("Clear answers") }
+    val order = if(d.hosting) listOf(1,0,2) else listOf(0,1,2)
+    order.forEach { i ->
+        Panel {
+            val stage = d.stages.getJSONObject(i)
+            Heading(stage.getString("name"))
+            if (i==1 && d.hosting) {
+                Text("Phone check skipped",color=MaterialTheme.colorScheme.primary)
+            } else {
+                var tips by remember(i) { mutableStateOf(false) }
+                TextButton({tips=!tips}) { Text(if(tips) "Hide tips" else "How to test") }
+                if(tips) Text(stage.getString("tip"))
+                val current=d.testingStep==i
+                val previous=d.stepResult(i)
+                if(current || (d.connected && !d.portal)) Button({ if(current) d.stop() else d.start(i) },
+                enabled=current || (!d.running && d.connected && !d.portal),
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                    Text(if(current) "Stop · "+d.summary else if(previous==null) "Check phone · Step "+(i+1) else "Recheck phone · Step "+(i+1))
+                }
+                previous?.let { Text("Last completed · "+it,style=MaterialTheme.typography.bodyMedium) }
+            }
+            Text("Display delivery",style=MaterialTheme.typography.labelLarge)
+            Choice(List(4){d.outcomes.getString(it)},d.answers[i]) { value ->
+                d.answers=d.answers.toMutableList().apply { set(i,value) }
+            }
+        }
+    }
+    Panel {
+        Heading(d.advice)
+        Button({ d.tab=3 }) { Text("Preview report") }
+        TextButton({ d.clearComparison() }) { Text("Clear comparison") }
+    }
 }
 
 @Composable private fun Settings(d:Doctor) {
-    Heading("Appearance")
-    Choice(listOf("System","Light","Dark"),d.theme) { d.theme=it;d.prefs.edit().putInt("theme",it).apply() }
-    Heading("Privacy")
-    Row(verticalAlignment=Alignment.CenterVertically) {
-        Text("Keep up to five phone checks",Modifier.weight(1f))
-        Switch(d.save,{ enabled ->
-            d.save=enabled
-            if(!enabled) d.last=""
-            d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).apply()
-        },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
+    Panel {
+        Heading("Appearance")
+        Choice(listOf("System","Light","Dark"),d.theme) { d.theme=it;d.prefs.edit().putInt("theme",it).apply() }
     }
-    Text("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports.")
-    Heading("Local network")
-    NearbyLink(d)
-    Text("Search only when you choose. Service names are never saved or shared.")
-    Heading("About")
-    LabSignature()
-    Text("Wi-Fi Doctor · 0.2.0")
-    DetailLink("SmartFrameLab web tool",d.web)
-    DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Link("GitHub · smartframelab/calendar-wifi-doctor", "https://github.com/smartframelab/calendar-wifi-doctor")
-        Text("Private repository · Access required", style = MaterialTheme.typography.bodySmall)
+    Panel {
+        Heading("Privacy")
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Keep up to five phone checks",Modifier.weight(1f))
+            Switch(d.save,{ enabled ->
+                d.save=enabled
+                if(!enabled) d.last=""
+                d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).apply()
+            },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
+        }
+        Text("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports.")
     }
-    Text("Built with Kotlin and Jetpack Compose.")
+    Panel {
+        Heading("Local network")
+        NearbyLink(d)
+        Text("Search only when you choose. Service names are never saved or shared.")
+    }
+    Panel {
+        Heading("About")
+        LabSignature()
+        Text("Wi-Fi Doctor · 0.3.0")
+        DetailLink("SmartFrameLab web tool",d.web)
+        DetailLink("SmartFrameLab projects","https://smartframelab.com/about/#projects")
+        DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Link("GitHub · smartframelab/calendar-wifi-doctor", "https://github.com/smartframelab/calendar-wifi-doctor")
+            Text("Private repository · Access required", style = MaterialTheme.typography.bodySmall)
+        }
+        Text("Built with Kotlin and Jetpack Compose.")
+    }
 }
 
 @Composable private fun DetailLink(label: String, url: String, router: String? = null) {

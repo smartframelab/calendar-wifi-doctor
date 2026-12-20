@@ -5,6 +5,15 @@ import NetworkExtension
 import SwiftUI
 import WebKit
 
+extension View {
+  fileprivate func panel() -> some View {
+    frame(maxWidth: .infinity, alignment: .leading).padding(20)
+      .background(
+        Color(uiColor: .secondarySystemGroupedBackground),
+        in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+  }
+}
+
 @main struct WifiDoctorApp: App {
   @AppStorage("theme") var theme = 0
   var body: some Scene {
@@ -81,11 +90,27 @@ struct Home: View {
     }
     return parts.url!
   }
-  var advice: String { data.results[answers.map(String.init).joined()]! }
+  var advice: String {
+    doctor.hosting && answers[1] == 0
+      ? "Send a photo over the hotspot. Record whether it arrives on the display."
+      : data.results[answers.map(String.init).joined()]!
+  }
   var report: String {
-    (["Wi-Fi Doctor", model?.name ?? "Display unspecified", "Phone check: " + doctor.summary]
-      + data.stages.indices.map { data.stages[$0].name + " · " + data.outcomes[answers[$0]] }
-      + [advice, web.absoluteString]).joined(separator: "\n\n")
+    let note =
+      doctor.hosting
+      ? "Hotspot on this phone · hotspot probe skipped"
+      : doctor.snapshots.isEmpty
+        ? "Current phone check: " + doctor.summary : "Network labels chosen manually"
+    var lines = ["Wi-Fi Doctor", model?.name ?? "Display unspecified", note]
+    for i in data.stages.indices {
+      lines.append(
+        ProbeResult.reportLine(data.stages[i].name, data.outcomes[answers[i]], doctor.snapshots[i]))
+    }
+    return (lines + [advice, web.absoluteString]).joined(separator: "\n\n")
+  }
+  private func clearComparison() {
+    doctor.clearComparison()
+    answers = [0, 0, 0]
   }
   var body: some View {
     TabView(selection: $tab) {
@@ -95,7 +120,20 @@ struct Home: View {
       page("Hotspot") { hotspot }.tabItem { Label("Hotspot", systemImage: "personalhotspot") }.tag(
         2)
       page("Report") {
-        Text(report).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 12) {
+          Label(model?.name ?? "Display delivery", systemImage: "display").font(.headline)
+          Text(advice)
+          if doctor.hosting { Text("Hotspot on this phone · probe skipped").foregroundStyle(.tint) }
+        }.panel()
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(data.stages.indices, id: \.self) { i in
+            LabeledContent(
+              data.stages[i].name,
+              value: answers[i] == 0 ? "Display untested" : data.outcomes[answers[i]])
+            if let sample = doctor.snapshots[i] { Text("Phone · " + sample).font(.footnote) }
+          }
+          DisclosureGroup("Preview shared text") { Text(report).textSelection(.enabled) }
+        }.panel()
         if !doctor.running {
           ShareLink(item: report) {
             Label("Share report", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
@@ -104,7 +142,7 @@ struct Home: View {
         }
         if save && !last.isEmpty {
           Text("Recent phone checks").font(.headline)
-          Text(last)
+          Text(last).panel()
         }
       }.tabItem { Label("Report", systemImage: "doc.text") }.tag(3)
       settings.tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
@@ -132,9 +170,9 @@ struct Home: View {
   {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 24) { content() }
-          .frame(maxWidth: 600, alignment: .leading).padding(22)
-      }.navigationTitle(title)
+        VStack(alignment: .leading, spacing: 16) { content() }
+          .frame(maxWidth: 600, alignment: .leading).padding(16)
+      }.background(Color(uiColor: .systemGroupedBackground)).navigationTitle(title)
     }
   }
 
@@ -153,67 +191,74 @@ struct Home: View {
 
   var check: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 28) {
+      VStack(alignment: .leading, spacing: 16) {
         VStack(alignment: .leading, spacing: 2) {
           LabSignature()
           Text("Wi-Fi Doctor").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
         }
-        VStack(spacing: 12) {
-          ZStack {
-            Circle().fill(.tint.opacity(0.07))
-            if doctor.running {
-              ProgressView().controlSize(.large)
-            } else if let ms = doctor.median {
-              VStack(spacing: 0) {
-                Text("\(ms)").font(.system(size: 36, weight: .semibold, design: .rounded))
-                Text("ms").foregroundStyle(.secondary)
+        if doctor.hosting && !doctor.wifi {
+          checkRow("Record hotspot delivery", icon: "personalhotspot", destination: 2).panel()
+        } else {
+          VStack(spacing: 12) {
+            ZStack {
+              Circle().fill(.tint.opacity(0.07))
+              if doctor.running {
+                ProgressView().controlSize(.large)
+              } else if let ms = doctor.median {
+                VStack(spacing: 0) {
+                  Text("\(ms)").font(.system(size: 36, weight: .semibold, design: .rounded))
+                  Text("ms").foregroundStyle(.secondary)
+                }
+              } else {
+                Image(systemName: doctor.samples.isEmpty ? "wifi" : "network.slash")
+                  .font(.system(size: 44, weight: .medium)).foregroundStyle(.tint)
               }
-            } else {
-              Image(systemName: doctor.samples.isEmpty ? "wifi" : "network.slash")
-                .font(.system(size: 44, weight: .medium)).foregroundStyle(.tint)
+            }.frame(width: 116, height: 116)
+            Text(doctor.message).font(.title2.bold())
+            if let hint = doctor.hint {
+              Text(hint)
+                .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
             }
-          }.frame(width: 116, height: 116)
-          Text(doctor.message).font(.title2.bold())
-          if let hint = doctor.hint {
-            Text(hint)
-              .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
-          }
-          if doctor.running || !doctor.samples.isEmpty {
-            Text(doctor.summary).font(.subheadline).foregroundStyle(.secondary)
-            if !doctor.running && doctor.median != nil {
-              Chart(doctor.samples.indices, id: \.self) { i in
-                BarMark(
-                  x: .value("Request", String(i + 1)), y: .value("ms", doctor.samples[i] ?? 0)
-                )
-                .foregroundStyle(.tint).cornerRadius(4)
-              }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 176, height: 42)
+            if doctor.running || !doctor.samples.isEmpty {
+              Text(doctor.summary).font(.subheadline).foregroundStyle(.secondary)
+              if !doctor.running && doctor.median != nil {
+                Chart(doctor.samples.indices, id: \.self) { i in
+                  BarMark(
+                    x: .value("Request", String(i + 1)), y: .value("ms", doctor.samples[i] ?? 0)
+                  )
+                  .foregroundStyle(.tint).cornerRadius(4)
+                }.chartXAxis(.hidden).chartYAxis(.hidden).frame(width: 176, height: 42)
+              }
             }
-          }
-          Button {
-            doctor.running ? doctor.stop() : doctor.start()
-          } label: {
-            Text(
-              doctor.running ? "Stop" : doctor.samples.isEmpty ? "Run Wi-Fi check" : "Check again"
-            )
-            .fontWeight(.semibold).frame(maxWidth: .infinity)
-          }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!doctor.wifi)
-            .padding(.top, 6)
-        }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
+            Button {
+              doctor.running ? doctor.stop() : doctor.start()
+            } label: {
+              Text(
+                doctor.running ? "Stop" : doctor.samples.isEmpty ? "Run Wi-Fi check" : "Check again"
+              )
+              .fontWeight(.semibold).frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!doctor.wifi)
+              .padding(.top, 6)
+            if !doctor.wifi {
+              checkRow("Using a phone hotspot?", icon: "personalhotspot", destination: 2)
+            }
+          }.frame(maxWidth: .infinity).multilineTextAlignment(.center).panel()
+        }
         if !doctor.details.isEmpty {
-          connectionBreakdown
+          connectionBreakdown.panel()
         }
         if let path = doctor.path {
-          CurrentNetwork(path: path, wifi: doctor.wifi)
+          CurrentNetwork(path: path, wifi: doctor.wifi).panel()
         }
         VStack(alignment: .leading, spacing: 3) {
           Text("Your display").font(.headline)
           checkRow(model?.name ?? "Choose a display", icon: "display", destination: 1)
           nearbyButton
           checkRow("Compare with a hotspot", icon: "personalhotspot", destination: 2)
-        }
+        }.panel()
       }.frame(maxWidth: 560, alignment: .leading)
-        .padding(.horizontal, 22).padding(.vertical, 10)
-    }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }.background(Color(uiColor: .systemGroupedBackground))
   }
 
   private var connectionBreakdown: some View {
@@ -285,7 +330,7 @@ struct Home: View {
             matches, id: \.name
           ) { item in
             Button {
-              if model?.name != item.name { answers = [0, 0, 0] }
+              if model?.name != item.name { clearComparison() }
               model = item
               search = ""
               tab = 2
@@ -301,37 +346,69 @@ struct Home: View {
             }.buttonStyle(.plain).listRowSeparator(.hidden)
           }
         }
-      }.listStyle(.plain).navigationTitle("Devices").searchable(
+      }.listStyle(.insetGrouped).navigationTitle("Devices").searchable(
         text: $search, prompt: "Brand or model")
     }
   }
   var hotspot: some View {
     Group {
-      Button(model?.name ?? "Choose your display") { tab = 1 }
-      if let model {
-        Text(model.bands).font(.headline)
-        Button("View model details") { detail = Detail(url: web) }
-      }
-      Picker("Router", selection: $router) {
-        ForEach(data.routers.indices, id: \.self) { Text(data.routers[$0].name) }
-      }.pickerStyle(.menu)
-      Button("View router guide") {
-        detail = Detail(
-          url: URL(string: "https://smartframelab.com/tools/wifi-compatibility/")!,
-          router: data.routers[router].name)
-      }
-      ForEach(data.stages.indices, id: \.self) { i in
-        VStack(alignment: .leading, spacing: 8) {
-          Text(data.stages[i].name).font(.title3.bold())
-          Text(data.stages[i].tip)
-          Picker("Display result", selection: $answers[i]) {
-            ForEach(data.outcomes.indices, id: \.self) { Text(data.outcomes[$0]) }
+      VStack(alignment: .leading, spacing: 10) {
+        Toggle("This phone hosts the hotspot", isOn: $doctor.hosting)
+          .font(.headline).disabled(doctor.running).onChange(of: doctor.hosting) { answers[1] = 0 }
+        Text(
+          doctor.hosting
+            ? "Connect the display to your hotspot. Send a photo or event and record the result. Mobile data may apply."
+            : "Using another phone’s hotspot? Join it on both devices. Phone checks are optional."
+        ).font(.subheadline).foregroundStyle(.secondary)
+      }.panel()
+      VStack(alignment: .leading, spacing: 12) {
+        Button(model?.name ?? "Choose your display") { tab = 1 }
+        if let model {
+          Text(model.bands).font(.headline)
+          Button("View model details") { detail = Detail(url: web) }
+        }
+        DisclosureGroup("Router options") {
+          Picker("Router", selection: $router) {
+            ForEach(data.routers.indices, id: \.self) { Text(data.routers[$0].name) }
+          }.pickerStyle(.menu).onChange(of: router) { clearComparison() }
+          Button("View router guide") {
+            detail = Detail(
+              url: URL(string: "https://smartframelab.com/tools/wifi-compatibility/")!,
+              router: data.routers[router].name)
           }
         }
+      }.panel()
+      ForEach(doctor.hosting ? [1, 0, 2] : [0, 1, 2], id: \.self) { i in
+        VStack(alignment: .leading, spacing: 8) {
+          Text(data.stages[i].name).font(.title3.bold())
+          if doctor.hosting && i == 1 {
+            Label("Phone check skipped", systemImage: "personalhotspot").foregroundStyle(.tint)
+          } else {
+            DisclosureGroup("How to test") { Text(data.stages[i].tip).font(.subheadline) }
+            let active = doctor.testingStep == i
+            let saved = doctor.snapshots[i]
+            if active || doctor.wifi {
+              Button {
+                if active { doctor.stop() } else { doctor.start(step: i) }
+              } label: {
+                Text(
+                  active
+                    ? "Stop · " + doctor.summary
+                    : (saved == nil ? "Check phone" : "Recheck phone") + " · Step \(i+1)"
+                ).frame(maxWidth: .infinity)
+              }.buttonStyle(.borderedProminent).disabled(
+                !active && (doctor.running || !doctor.wifi))
+            }
+            if let saved { Text("Last completed · " + saved).font(.subheadline) }
+          }
+          Picker("Display delivery", selection: $answers[i]) {
+            ForEach(data.outcomes.indices, id: \.self) { Text(data.outcomes[$0]) }
+          }
+        }.panel()
       }
-      Text(advice).font(.headline)
+      Text(advice).font(.headline).panel()
       Button("Preview report") { tab = 3 }
-      Button("Clear answers") { answers = [0, 0, 0] }
+      Button("Clear comparison") { clearComparison() }
 
     }
   }
@@ -367,6 +444,9 @@ struct Home: View {
             value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
               ?? "Preview")
           Button("SmartFrameLab web tool") { detail = Detail(url: web) }
+          Button("SmartFrameLab projects") {
+            detail = Detail(url: URL(string: "https://smartframelab.com/about/#projects")!)
+          }
           Button("Hotspot guide") {
             detail = Detail(
               url: URL(string: "https://smartframelab.com/guides/digital-frame-wifi-hotspot/")!)

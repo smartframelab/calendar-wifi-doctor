@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProbeResultTest {
+    @Test fun stepResultsKeepPhoneAndDisplayIndependent() {
+        assertEquals("Home\nPhone · No step check\nDisplay · Worked",ProbeResult.reportLine("Home","Worked",null))
+        assertEquals("Hotspot\nPhone · 6 of 6 verified\nDisplay · Failed",ProbeResult.reportLine("Hotspot","Failed","6 of 6 verified"))
+    }
+
     @Test fun discoverySeparatesPartialAndEmptyResults() {
         val ready=listOf("Listening","Listening")
         assertEquals(SearchState.EMPTY, SearchState.finished(ready,0))
