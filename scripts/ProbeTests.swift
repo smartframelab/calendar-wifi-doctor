@@ -13,6 +13,13 @@ import Foundation
     precondition(
       ProbeResult.reportLine("Hotspot", "Failed", "6 of 6 verified")
         == "Hotspot\nPhone · 6 of 6 verified\nDisplay · Failed")
+    precondition(ProbeResult.serviceURL("https://example.com/health") != nil)
+    for invalid in [
+      "http://example.com", "https://user:pass@example.com", "https://example.com/?token=1",
+      "invalid",
+    ] {
+      precondition(ProbeResult.serviceURL(invalid) == nil)
+    }
     let body = Data("smartframelab-wifi-ok\n".utf8)
     precondition(ProbeResult.accepts(200, body))
     for status in [204, 301, 302, 403, 500] { precondition(!ProbeResult.accepts(status, body)) }

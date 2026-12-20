@@ -132,7 +132,7 @@ struct Home: View {
               value: answers[i] == 0 ? "Display untested" : data.outcomes[answers[i]])
             if let sample = doctor.snapshots[i] { Text("Phone · " + sample).font(.footnote) }
           }
-          DisclosureGroup("Preview shared text") { Text(report).textSelection(.enabled) }
+          DisclosureGroup("Preview shared text") { CopyResult(value: report) }
         }.panel()
         if !doctor.running {
           ShareLink(item: report) {
@@ -196,6 +196,9 @@ struct Home: View {
           LabSignature()
           Text("Wi-Fi Doctor").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
         }
+        if let path = doctor.path {
+          CurrentNetwork(path: path, wifi: doctor.wifi).panel()
+        }
         if doctor.hosting && !doctor.wifi {
           checkRow("Record hotspot delivery", icon: "personalhotspot", destination: 2).panel()
         } else {
@@ -220,7 +223,7 @@ struct Home: View {
                 .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
             }
             if doctor.running || !doctor.samples.isEmpty {
-              Text(doctor.summary).font(.subheadline).foregroundStyle(.secondary)
+              CopyResult(value: doctor.summary)
               if !doctor.running && doctor.median != nil {
                 Chart(doctor.samples.indices, id: \.self) { i in
                   BarMark(
@@ -247,9 +250,7 @@ struct Home: View {
         if !doctor.details.isEmpty {
           connectionBreakdown.panel()
         }
-        if let path = doctor.path {
-          CurrentNetwork(path: path, wifi: doctor.wifi).panel()
-        }
+        ServiceCheck(available: doctor.wifi && !doctor.running).panel()
         VStack(alignment: .leading, spacing: 3) {
           Text("Your display").font(.headline)
           checkRow(model?.name ?? "Choose a display", icon: "display", destination: 1)
@@ -264,7 +265,7 @@ struct Home: View {
   private var connectionBreakdown: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Connection details").font(.headline)
-      Text("smartframelab.com/wifi-check.txt").font(.footnote).foregroundStyle(.secondary)
+      CopyResult(value: "GET " + ProbeResult.endpoint.absoluteString)
       if let first = doctor.details.first {
         if let dns = first.dns { LabeledContent("DNS lookup", value: "\(dns) ms") }
         if let connect = first.connection {
@@ -278,12 +279,7 @@ struct Home: View {
       DisclosureGroup("Requests (\(doctor.details.count))") {
         ForEach(doctor.details.indices, id: \.self) { i in
           let item = doctor.details[i]
-          HStack {
-            Text("\(i+1)").foregroundStyle(.secondary)
-            Text(item.result)
-            Spacer()
-            Text("\(item.elapsed) ms").monospacedDigit()
-          }.font(.subheadline).padding(.vertical, 5)
+          CopyResult(value: "#\(i+1) · \(item.result) · \(item.elapsed) ms")
         }
         Text(
           "Phase timings are from the first request. Each total includes any wait for an error response."
@@ -446,9 +442,7 @@ struct Home: View {
     }
   }
   private func projectRow(_ name: String, _ icon: String, _ url: URL) -> some View {
-    Button {
-      detail = Detail(url: url)
-    } label: {
+    Link(destination: url) {
       HStack(spacing: 12) {
         Image(systemName: icon).frame(width: 22).foregroundStyle(.tint)
         Text(name).fontWeight(.medium)
@@ -545,24 +539,26 @@ private struct Detail: Identifiable {
 private struct DetailSheet: View {
   let detail: Detail
   @Environment(\.dismiss) private var dismiss
-  @State private var failed = false
+  @State private var failure = ""
   @State private var loading = true
   var body: some View {
     NavigationStack {
       ZStack {
-        if failed {
+        if !failure.isEmpty {
           ContentUnavailableView {
             Label("Guide unavailable", systemImage: "wifi.exclamationmark")
           } description: {
-            Text("You can still compare home Wi-Fi and a hotspot in the app.")
+            Text(failure)
+            CopyResult(value: detail.url.absoluteString)
           } actions: {
+            Link("Open in browser", destination: detail.url)
             Button("Try again") {
               loading = true
-              failed = false
+              failure = ""
             }
           }
         } else {
-          SiteReader(detail: detail, failed: $failed, loading: $loading)
+          SiteReader(detail: detail, failure: $failure, loading: $loading)
           if loading { ProgressView() }
         }
       }
@@ -575,7 +571,7 @@ private struct DetailSheet: View {
 
 private struct SiteReader: UIViewRepresentable {
   let detail: Detail
-  @Binding var failed: Bool
+  @Binding var failure: String
   @Binding var loading: Bool
   func makeCoordinator() -> Coordinator { Coordinator(self) }
   func makeUIView(context: Context) -> WKWebView {
@@ -612,7 +608,7 @@ private struct SiteReader: UIViewRepresentable {
         if action.navigationType == .linkActivated {
           UIApplication.shared.open(url)
         } else if action.targetFrame?.isMainFrame == true {
-          reader.failed = true
+          reader.failure = "Redirect blocked"
         }
       }
     }
@@ -623,7 +619,7 @@ private struct SiteReader: UIViewRepresentable {
       if response.isForMainFrame, let http = response.response as? HTTPURLResponse,
         http.statusCode >= 400
       {
-        reader.failed = true
+        reader.failure = "HTTP " + String(http.statusCode)
         decisionHandler(.cancel)
       } else {
         decisionHandler(.allow)
@@ -650,13 +646,17 @@ private struct SiteReader: UIViewRepresentable {
         """, arguments: ["name": name], in: nil, in: .page, completionHandler: nil)
     }
     func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-      if (error as NSError).code != NSURLErrorCancelled { reader.failed = true }
+      if (error as NSError).code != NSURLErrorCancelled {
+        reader.failure = error.localizedDescription
+      }
     }
     func webView(
       _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
       withError error: Error
     ) {
-      if (error as NSError).code != NSURLErrorCancelled { reader.failed = true }
+      if (error as NSError).code != NSURLErrorCancelled {
+        reader.failure = error.localizedDescription
+      }
     }
   }
 }
@@ -756,6 +756,69 @@ private struct InterfaceInfo {
   }
 }
 
+private struct CopyResult: View {
+  var value: String
+  var title: String? = nil
+  @State private var copied = false
+  var body: some View {
+    Button {
+      UIPasteboard.general.setItems(
+        [["public.utf8-plain-text": value]],
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+      copied = true
+    } label: {
+      HStack {
+        Text(title ?? value).font(.subheadline).multilineTextAlignment(.leading)
+        Spacer()
+        Image(systemName: copied ? "checkmark" : "doc.on.doc").foregroundStyle(.secondary)
+      }.frame(minHeight: 36).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityHint("Copy").task(id: copied) {
+      if copied {
+        try? await Task.sleep(for: .seconds(1))
+        copied = false
+      }
+    }
+  }
+}
+private struct ServiceCheck: View {
+  let available: Bool
+  @State private var input = ""
+  @State private var result = ""
+  @State private var pending: URL?
+  @Environment(\.scenePhase) var phase
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Test a service").font(.headline)
+      TextField("https://example.com/health", text: $input).textInputAutocapitalization(.never)
+        .autocorrectionDisabled().keyboardType(.URL).disabled(pending != nil)
+        .onChange(of: input) { result = "" }
+      Text("One GET request. Use a public health endpoint without credentials or query parameters.")
+        .font(.footnote).foregroundStyle(.secondary)
+      Button(pending == nil ? "Send GET" : "Checking…") {
+        pending = ProbeResult.serviceURL(input)
+        result = ""
+      }
+      .disabled(!available || pending != nil || ProbeResult.serviceURL(input) == nil)
+      .buttonStyle(.borderedProminent)
+      if !result.isEmpty { CopyResult(value: result) }
+    }.task(id: pending) {
+      guard let url = pending else { return }
+      let reply = await ProbeResult.service(url)
+      if !Task.isCancelled {
+        result = reply
+        pending = nil
+      }
+    }.onChange(of: available) {
+      if !available {
+        pending = nil
+        result = ""
+      }
+    }
+    .onChange(of: phase) { if phase != .active { pending = nil } }
+    .onDisappear { pending = nil }
+  }
+}
+
 private struct CurrentNetwork: View {
   let path: Network.NWPath
   let wifi: Bool
@@ -833,7 +896,11 @@ private struct CurrentNetwork: View {
         if info.mtu > 0 { LabeledContent("MTU", value: "\(info.mtu) bytes") }
         LabeledContent("Low Data Mode", value: path.isConstrained ? "On" : "Off")
         LabeledContent("Metered by iOS", value: path.isExpensive ? "Yes" : "No")
-        Text("Network names and addresses stay on this screen and are excluded from reports.").font(
+        CopyResult(
+          value: ([access.ssid, access.security, info.name, info.ipv4, info.mask] + gateways + dns
+            + info.ipv6).filter { !$0.isEmpty }.joined(separator: "\n"),
+          title: "Copy network details")
+        Text("Network details stay out of reports. Tap the copy icon to copy them locally.").font(
           .footnote
         ).foregroundStyle(.secondary)
       }

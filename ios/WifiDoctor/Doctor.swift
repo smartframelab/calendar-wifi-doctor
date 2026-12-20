@@ -55,6 +55,36 @@ enum ProbeResult {
   }
 
   static let endpoint = URL(string: "https://smartframelab.com/wifi-check.txt")!
+  static func serviceURL(_ raw: String) -> URL? {
+    guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+      parts.scheme?.lowercased() == "https", let host = parts.host, !host.isEmpty,
+      parts.user == nil,
+      parts.password == nil, parts.query == nil, parts.fragment == nil
+    else { return nil }
+    return parts.url
+  }
+  static func service(_ url: URL) async -> String {
+    let config = URLSessionConfiguration.ephemeral
+    config.allowsCellularAccess = false
+    config.urlCache = nil
+    config.httpCookieStorage = nil
+    config.urlCredentialStorage = nil
+    config.timeoutIntervalForResource = 6
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let start = ProcessInfo.processInfo.systemUptime
+    let result: String
+    do {
+      let (_, response) = try await session.bytes(from: url, delegate: ProbeDelegate())
+      result =
+        "HTTP " + String((response as? HTTPURLResponse)?.statusCode ?? 0) + " · "
+        + (response.mimeType ?? "No content type")
+    } catch let error as URLError { result = ConnectionDetails.failure(error) } catch {
+      result = "Connection failed"
+    }
+    return "GET " + url.absoluteString + "\n" + result + " · "
+      + String(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) + " ms"
+  }
   static let count = 6
   static func summary(_ attempts: [Attempt]) -> String {
     let times = attempts.compactMap(\.milliseconds)

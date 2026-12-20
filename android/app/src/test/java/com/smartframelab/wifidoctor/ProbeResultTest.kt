@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProbeResultTest {
+    @Test fun serviceAddresses() {
+        assertNotNull(ProbeResult.serviceURL("https://example.org/health"))
+        for (bad in listOf("http://example.org","https://user:pw@example.org","https://example.org/?token=1","https:///","invalid"))
+            assertNull(ProbeResult.serviceURL(bad))
+    }
     @Test fun stepResultsKeepPhoneAndDisplayIndependent() {
         assertEquals("Home\nPhone · No step check\nDisplay · Worked",ProbeResult.reportLine("Home","Worked",null))
         assertEquals("Hotspot\nPhone · 6 of 6 verified\nDisplay · Failed",ProbeResult.reportLine("Hotspot","Failed","6 of 6 verified"))

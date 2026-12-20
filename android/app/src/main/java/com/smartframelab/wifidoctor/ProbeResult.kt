@@ -9,7 +9,7 @@ internal enum class Failure(val label: String) {
     TIMEOUT("timed out"), UNEXPECTED("unexpected"), SITE("HTTP errors"), UNAVAILABLE("unreachable")
 }
 
-internal data class Attempt(val ms: Int?, val failure: Failure? = null, val code: Int? = null) {
+internal data class Attempt(val ms: Int?, val failure: Failure? = null, val code: Int? = null, val elapsed:Int?=ms, val reason:String?=null) {
     init { require((ms == null) != (failure == null)) }
 }
 
@@ -19,8 +19,23 @@ internal object ProbeResult {
         stage+"\nPhone · "+(phone ?: "No step check")+"\nDisplay · "+delivery
 
 
+    fun serviceURL(input:String) = runCatching {
+        val uri=java.net.URI(input.trim())
+        require(uri.scheme.equals("https",true) && !uri.host.isNullOrBlank() && uri.userInfo==null && uri.fragment==null && uri.query==null)
+        uri.toURL()
+    }.getOrNull()
+
+    fun transportError(error:Exception) = when(error) {
+        is java.net.UnknownHostException -> "DNS failed"
+        is javax.net.ssl.SSLException -> "TLS failed"
+        is SocketTimeoutException -> "Timed out"
+        is java.net.ConnectException -> "Connection refused"
+        else -> "Connection failed"
+    }
+
     fun measure(open: () -> HttpURLConnection): Attempt {
         val start = System.nanoTime()
+        fun elapsed()=((System.nanoTime()-start)/1_000_000).toInt()
         try {
             val connection = open()
             try {
@@ -29,15 +44,15 @@ internal object ProbeResult {
                 connection.useCaches = false
                 connection.instanceFollowRedirects = false
                 val code = connection.responseCode
-                if (code >= 400) return Attempt(null, Failure.SITE, code)
+                if (code >= 400) return Attempt(null, Failure.SITE, code,elapsed())
                 if (code != 200 || !connection.inputStream.use { accepts(code, it) })
-                    return Attempt(null, Failure.UNEXPECTED, code)
+                    return Attempt(null, Failure.UNEXPECTED, code,elapsed())
                 return Attempt(((System.nanoTime() - start) / 1_000_000).toInt(), code=code)
             } finally { connection.disconnect() }
         } catch (_: SocketTimeoutException) {
-            return Attempt(null, Failure.TIMEOUT)
-        } catch (_: IOException) {
-            return Attempt(null, Failure.UNAVAILABLE)
+            return Attempt(null, Failure.TIMEOUT,elapsed=elapsed())
+        } catch (e: IOException) {
+            return Attempt(null, Failure.UNAVAILABLE,elapsed=elapsed(),reason=transportError(e))
         } catch (_: SecurityException) {
             return Attempt(null, Failure.UNAVAILABLE)
         }

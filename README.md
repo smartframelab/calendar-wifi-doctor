@@ -71,6 +71,10 @@ Only announced service names are displayed. The app never connects to those serv
 
 ## How the check works
 
+**Current Wi-Fi** shows available connection details directly. Android may require precise location permission and enabled location services to reveal the network name. The app does not read coordinates. Tap a copy icon to put selected details on your local clipboard. Take care when pasting network details.
+
+**Test a service** sends one Wi-Fi GET to the HTTPS endpoint you enter. Use a public health path without credentials, query parameters or fragments. Redirects are not followed. Status, response content type and elapsed time are separate from the six checks. Custom URLs and results stay out of history and shared reports. About links open in your browser.
+
 A tap starts six sequential HTTPS GETs to [the website check file](https://smartframelab.com/wifi-check.txt). Only HTTP 200 responses with the expected smartframelab-wifi-ok body count. iOS uses a three-second resource timeout. Android uses three-second connect and read timeouts. The chart uses successful timings, with gaps for missing replies. The median uses the middle successful value or the integer mean of the middle pair. HTTP timing includes service latency and can include connection setup. It cannot measure radio quality, ISP speed or a display's activation latency. A site outage or missing check file can also produce zero replies.
 
 ### Read a result

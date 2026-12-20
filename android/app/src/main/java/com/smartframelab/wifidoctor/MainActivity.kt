@@ -1,6 +1,10 @@
 package com.smartframelab.wifidoctor
 
 import android.app.Application
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.webkit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onStop() {
         if (!isChangingConfigurations && state.running) state.stop()
+        if(state.checkingService) state.cancelService()
         state.nearby.clear()
         super.onStop()
     }
@@ -145,6 +150,44 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     init { manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper())) }
     override fun onCleared() { nearby.clear(); manager.unregisterNetworkCallback(callback) }
 
+    var ssid by mutableStateOf("")
+    var service by mutableStateOf("")
+    var checkingService by mutableStateOf(false)
+    private var serviceJob:Job?=null
+    fun cancelService() {
+        serviceJob?.cancel()
+        checkingService=false
+        service=""
+    }
+    fun testService(input:String) {
+        refresh()
+        val route=network ?: return
+        if(portal || checkingService || running) return
+        val url=ProbeResult.serviceURL(input) ?: return
+        checkingService=true
+        service=""
+        serviceJob=viewModelScope.launch {
+            try {
+                val start=SystemClock.elapsedRealtime()
+                val result=withContext(Dispatchers.IO) {
+                    try {
+                        val c=route.openConnection(url) as HttpURLConnection
+                        try {
+                            c.instanceFollowRedirects=false
+                            c.connectTimeout=5000
+                            c.readTimeout=5000
+                            c.useCaches=false
+                            "HTTP "+c.responseCode+" · "+(c.contentType?.substringBefore(';') ?: "No content type")
+                        } finally { c.disconnect() }
+                    } catch(e: java.io.IOException) { ProbeResult.transportError(e) }
+                    catch(e:SecurityException) { "Access denied" }
+                }
+                if(manager.activeNetwork==route) service="GET "+url+"\n"+result+" · "+(SystemClock.elapsedRealtime()-start)+" ms"
+            } finally { if(isActive) checkingService=false }
+        }
+    }
+
+    @Suppress("DEPRECATION")
     fun refresh() {
         val active = manager.activeNetwork
         val caps = manager.getNetworkCapabilities(active)
@@ -152,6 +195,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi || portal) {
             stop()
+            cancelService()
             nearby.clear(changed=true)
         }
         network = wifi
@@ -162,7 +206,11 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "Internet validated"
             else -> "Internet unconfirmed"
         }
-        val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo else null
+        val local=if(connected) runCatching {
+            getApplication<Application>().getSystemService(android.net.wifi.WifiManager::class.java).connectionInfo
+        }.getOrNull() else null
+        val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo ?: local else local
+        ssid=local?.ssid?.takeUnless { it==android.net.wifi.WifiManager.UNKNOWN_SSID }?.trim('"').orEmpty()
         val link = wifi?.let(manager::getLinkProperties)
         config = buildList {
             link?.interfaceName?.let { add("Interface · $it") }
@@ -192,7 +240,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     fun start(step:Int = -1) {
         if (hosting && step == 1) return
         refresh()
-        if (portal || running) return
+        if (portal || running || checkingService) return
         val route = network ?: return
         stop()
         testingStep=step
@@ -276,7 +324,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                                 }
                                 var preview by remember { mutableStateOf(false) }
                                 TextButton({ preview=!preview }) { Text(if(preview) "Hide details" else "Preview shared text") }
-                                if (preview) Text(d.report)
+                                if (preview) CopyLine(d.report)
                             }
                             Button({
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
@@ -342,6 +390,7 @@ private fun openLink(context: Context, url: String) {
 
 @Composable private fun Check(d:Doctor) {
     val accent = MaterialTheme.colorScheme.primary
+    CurrentWifi(d)
     if (!d.hosting || d.connected) Panel {
         TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -364,34 +413,78 @@ private fun openLink(context: Context, url: String) {
                 d.samples.any { it == null } -> "Some requests failed"
                 else -> "Median response"
             })
-            if(d.running || d.samples.isNotEmpty()) Text(d.summary)
+            if(d.running || d.samples.isNotEmpty()) CopyLine(d.summary)
             val max = d.samples.filterNotNull().maxOrNull() ?: 0
             if(!d.running && max>0) Row(Modifier.height(42.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Bottom) {
                 d.samples.forEach { Box(Modifier.width(20.dp).height((42f*(it ?: 0)/max).dp).background(accent,CircleShape)) }
             }
         }
-        Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal) {
+        Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal && !d.checkingService) {
             Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
         }
         Text(d.guidance,style=MaterialTheme.typography.bodyMedium)
+    }
+    if(d.attempts.isNotEmpty()) Panel {
+        Heading("Requests · "+d.attempts.size)
+        CopyLine("GET "+CHECK)
+        d.attempts.forEachIndexed { i,a ->
+            CopyLine(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.elapsed?.let{"$it ms"},a.reason ?: a.failure?.label ?: "Verified").joinToString(" · "))
+        }
+    }
+    Panel {
+        Heading("Test a service")
+        var address by remember { mutableStateOf("") }
+        DisposableEffect(d) { onDispose { d.cancelService() } }
+        val url=ProbeResult.serviceURL(address)
+        TextField(address,{address=it; d.service=""},Modifier.fillMaxWidth(),singleLine=true,enabled=!d.checkingService,
+            label={Text("HTTPS address")},placeholder={Text("https://example.com/health")})
+        Text("One GET request. Use a public health endpoint without credentials or query parameters.",style=MaterialTheme.typography.bodySmall)
+        Button({d.testService(address)},enabled=url!=null && d.connected && !d.portal && !d.running && !d.checkingService) {
+            Text(if(d.checkingService) "Checking…" else "Send GET")
+        }
+        if(d.service.isNotEmpty()) CopyLine(d.service)
     }
     Panel {
         TextButton({ d.tab=2 }) { Text(if(d.hosting) "Record hotspot delivery →" else "Using a phone hotspot? →") }
         if(d.connected) NearbyLink(d)
     }
+}
+
+@Composable private fun CopyLine(value:String) {
+    val context=LocalContext.current
+    Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clickable(onClickLabel="Copy") {
+        val clip=ClipData.newPlainText("Wi-Fi Doctor",value)
+        if(Build.VERSION.SDK_INT>=33) clip.description.extras=PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true) }
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        if(Build.VERSION.SDK_INT<33) android.widget.Toast.makeText(context,"Copied",0).show()
+    },verticalAlignment=Alignment.CenterVertically) {
+        Text(value,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.copy_result),"Copy",Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable private fun CurrentWifi(d:Doctor) {
+    val context=LocalContext.current
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){d.refresh()}
     Panel {
-        Heading("Android · "+d.status)
-        if(d.radio.isNotEmpty()) Text(listOf("Phone radio",d.band,d.radio).filter { it.isNotEmpty() }.joinToString(" · "))
-        if(d.config.isNotEmpty()) {
-            var showConfig by remember { mutableStateOf(false) }
-            TextButton({showConfig=!showConfig}){ Text(if(showConfig) "Hide network settings" else "Current network settings") }
-            if(showConfig) d.config.forEach { Text(it,style=MaterialTheme.typography.bodyMedium) }
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Current Wi-Fi",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            IconButton({d.refresh()}) { Icon(Icons.Default.Refresh,"Refresh") }
         }
-        if(d.attempts.isNotEmpty()) {
-            var expand by remember { mutableStateOf(false) }
-            TextButton({expand=!expand}){ Text("Requests ("+d.attempts.size+") "+if(expand)"−" else "+") }
-            if(expand) d.attempts.forEachIndexed { i,a ->
-                Text(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.ms?.let{"$it ms"},a.failure?.label).joinToString(" · "))
+        Text(d.status)
+        if(d.connected) {
+            if(d.ssid.isNotBlank()) CopyLine("Network · "+d.ssid)
+            else if(context.checkSelfPermission(ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Text("Android may require precise location to show the network name.",style=MaterialTheme.typography.bodySmall)
+                TextButton({permission.launch(arrayOf(ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION))}){Text("Show Wi-Fi name")}
+            } else Text("Name hidden by Android. Check location settings.")
+            CopyLine(listOf(d.band,d.radio).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Radio details unavailable"})
+            var more by remember { mutableStateOf(false) }
+            val primary=d.config.filter { it.startsWith("Gateway") || it.startsWith("DNS") || it.startsWith("IP") && !it.contains(":") }
+            primary.forEach { CopyLine(it) }
+            if(d.config.size>primary.size) {
+                TextButton({more=!more}) { Text(if(more) "Less" else "More network details") }
+                if(more) (d.config-primary.toSet()).forEach {CopyLine(it)}
             }
         }
         val supported = d.model?.optString("band")
@@ -399,7 +492,6 @@ private fun openLink(context: Context, url: String) {
         (supported in listOf("single","dual") && d.band=="6 GHz")) {
             Text("This phone uses "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
         }
-        val context = LocalContext.current
         TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
     }
 }
@@ -520,7 +612,7 @@ private fun JSONObject.bands() = when(getString("band")) {
                 val current=d.testingStep==i
                 val previous=d.stepResult(i)
                 if(current || (d.connected && !d.portal)) Button({ if(current) d.stop() else d.start(i) },
-                enabled=current || (!d.running && d.connected && !d.portal),
+                enabled=current || (!d.running && !d.checkingService && d.connected && !d.portal),
                 modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
                     Text(if(current) "Stop · "+d.summary else if(previous==null) "Check phone · Step "+(i+1) else "Recheck phone · Step "+(i+1))
                 }
@@ -614,9 +706,10 @@ private fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun DetailLink(label: String, url: String, router: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    val context=LocalContext.current
     var visible by remember { mutableStateOf(false) }
     if(icon==null) TextButton({ visible = true }) { Text(label) }
-    else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable { visible=true },
+    else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable { openLink(context,url) },
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Icon(icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
         Text(label,Modifier.weight(1f),fontWeight=FontWeight.Medium)
@@ -630,13 +723,15 @@ private fun JSONObject.bands() = when(getString("band")) {
                     Text(router ?: "SmartFrameLab", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                     TextButton({ visible = false }) { Text("Done") }
                 }
-                var failed by remember { mutableStateOf(false) }
+                var failure by remember { mutableStateOf("") }
                 var loading by remember { mutableStateOf(true) }
-                if (failed) {
+                if (failure.isNotEmpty()) {
                     Column(Modifier.padding(24.dp)) {
                         Heading("Guide unavailable")
-                        Text("You can still compare home Wi-Fi and a hotspot in the app.")
-                        TextButton({ loading = true; failed = false }) { Text("Try again") }
+                        Text(failure)
+                        CopyLine(url)
+                        TextButton({ loading = true; failure = "" }) { Text("Try again") }
+                        TextButton({openLink(context,url)}) { Text("Open in browser") }
                     }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -658,15 +753,15 @@ private fun JSONObject.bands() = when(getString("band")) {
                                             if (uri.host == "smartframelab.com" && uri.port in listOf(-1,443)) return false
                                             if (request.isForMainFrame) {
                                                 if (request.hasGesture()) openLink(context, uri.toString())
-                                                else failed = true
+                                                else failure = "Redirect blocked"
                                             }
                                             return true
                                         }
                                         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                            if (request.isForMainFrame) failed = true
+                                            if (request.isForMainFrame) failure = error.description.toString()
                                         }
                                         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                                            if (request.isForMainFrame) failed = true
+                                            if (request.isForMainFrame) failure = "HTTP "+response.statusCode
                                         }
                                         override fun onPageFinished(view: WebView, address: String) {
                                             loading = false
