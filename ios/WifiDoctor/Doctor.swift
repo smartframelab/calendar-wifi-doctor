@@ -101,7 +101,55 @@ enum ProbeResult {
   }
 }
 
-private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
+struct ConnectionDetails: Sendable {
+  var status: Int?
+  var elapsed = 0
+  var dns: Int?
+  var connection: Int?
+  var tls: Int?
+  var firstByte: Int?
+  var reused = false
+  var reason: String?
+
+  static func duration(_ start: Date?, _ end: Date?) -> Int? {
+    guard let start, let end, end >= start else { return nil }
+    return Int((end.timeIntervalSince(start) * 1000).rounded())
+  }
+
+  var result: String { status.map { "HTTP \($0)" } ?? reason ?? "No response" }
+
+  static func failure(_ error: URLError) -> String {
+    switch error.code {
+    case .cannotFindHost, .dnsLookupFailed: return "DNS failure"
+    case .timedOut: return "Timed out"
+    case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+      .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
+      return "TLS failure"
+    case .cannotConnectToHost: return "Connection refused"
+    case .networkConnectionLost: return "Connection lost"
+    case .notConnectedToInternet: return "Offline"
+    default: return "Connection failed"
+    }
+  }
+}
+
+private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+  private let lock = NSLock()
+  private var metrics = ConnectionDetails()
+  var details: ConnectionDetails { lock.withLock { metrics } }
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, didFinishCollecting report: URLSessionTaskMetrics
+  ) {
+    guard let t = report.transactionMetrics.last else { return }
+    lock.withLock {
+      metrics.dns = ConnectionDetails.duration(t.domainLookupStartDate, t.domainLookupEndDate)
+      metrics.connection = ConnectionDetails.duration(t.connectStartDate, t.connectEndDate)
+      metrics.tls = ConnectionDetails.duration(
+        t.secureConnectionStartDate, t.secureConnectionEndDate)
+      metrics.firstByte = ConnectionDetails.duration(t.requestStartDate, t.responseStartDate)
+      metrics.reused = t.isReusedConnection
+    }
+  }
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -114,6 +162,13 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
 @MainActor final class Doctor: ObservableObject {
   @Published var path: NWPath?
   @Published private(set) var attempts: [Attempt] = []
+  @Published private(set) var details: [ConnectionDetails] = []
+  var statusCode: Int? {
+    guard details.count == ProbeResult.count, let first = details.first?.status,
+      details.allSatisfy({ $0.status == first })
+    else { return nil }
+    return first
+  }
   var samples: [Int?] { attempts.map(\.milliseconds) }
   @Published var running = false
   @Published var message = "Connect to Wi-Fi to begin."
@@ -125,7 +180,24 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
     if running { return "\(attempts.count) of \(ProbeResult.count) complete" }
     return attempts.isEmpty ? "No phone check recorded" : ProbeResult.summary(attempts)
   }
-  var hint: String? { wifi && !running ? ProbeResult.guidance(attempts) : nil }
+  var hint: String? {
+    guard wifi && !running else { return nil }
+    if let code = statusCode, code >= 400 {
+      if code == 404 || code == 410 {
+        return
+          "The server answered, but the check file is missing. No router change is needed for this error."
+      }
+      return
+        "An HTTP response came back. This error alone cannot tell you if the display is offline."
+    }
+    if !details.isEmpty && details.allSatisfy({ $0.reason == "DNS failure" }) {
+      return "This device could not resolve smartframelab.com. Check whether another site opens."
+    }
+    if !details.isEmpty && details.allSatisfy({ $0.reason == "TLS failure" }) {
+      return "The secure connection failed. Check the device clock and any network sign-in prompt."
+    }
+    return ProbeResult.guidance(attempts)
+  }
   init() {
     monitor.pathUpdateHandler = { [weak self] newPath in
       Task { @MainActor in
@@ -147,12 +219,14 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
   }
   func stop() {
     task?.cancel()
+    details = []
     attempts = []
     running = false
     message = "Check stopped"
   }
   func start() {
     guard wifi, !running else { return }
+    details = []
     attempts = []
     running = true
     message = "Checking Wi-Fi…"
@@ -162,17 +236,33 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
       config.urlCache = nil
       config.httpCookieStorage = nil
       config.timeoutIntervalForResource = 3
-      let session = URLSession(configuration: config, delegate: ProbeDelegate(), delegateQueue: nil)
+      let session = URLSession(configuration: config)
       defer { session.invalidateAndCancel() }
       for _ in 0..<ProbeResult.count {
+        let delegate = ProbeDelegate()
+        let start = ProcessInfo.processInfo.systemUptime
+        var transaction = ConnectionDetails()
         let sample = await Attempt.measure {
-          try await session.data(from: ProbeResult.endpoint)
+          do {
+            let pair = try await session.data(from: ProbeResult.endpoint, delegate: delegate)
+            transaction = delegate.details
+            transaction.status = (pair.1 as? HTTPURLResponse)?.statusCode
+            return pair
+          } catch let error as URLError {
+            transaction = delegate.details
+            transaction.reason = ConnectionDetails.failure(error)
+            throw error
+          }
         }
         guard !Task.isCancelled else { return }
+        transaction.elapsed = Int(((ProcessInfo.processInfo.systemUptime - start) * 1000).rounded())
+        details.append(transaction)
         attempts.append(sample)
       }
       running = false
-      if median == nil {
+      if let code = statusCode, code >= 400 {
+        message = "Check endpoint · HTTP \(code)"
+      } else if median == nil {
         message = "No verified replies"
       } else if samples.contains(nil) {
         message = "Some requests failed"

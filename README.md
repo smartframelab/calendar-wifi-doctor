@@ -29,9 +29,9 @@
 | Capability | iOS 17+ | Android 8+ |
 | --- | --- | --- |
 | Interface | SwiftUI TabView, NavigationStack, searchable list, Form, Charts | Kotlin, Jetpack Compose Material 3, NavigationBar, search field, menus, Switch |
-| Phone route | Network.framework path monitor, IPv4/IPv6 availability and Low Data Mode | ConnectivityManager default network callback, Android validation and sign-in indication, Wi-Fi settings shortcut |
-| Radio | No inferred frequency or signal | Frequency, band guidance and RSSI when Android 12+ exposes WifiInfo |
-| Site check | Ephemeral URLSession, cellular disabled | Requests bound to the selected active Wi-Fi Network |
+| Phone route | Network.framework path monitor, interface, IPv4 address and subnet mask, IPv6 addresses, gateway, system DNS, MTU, Low Data Mode and metering when available | ConnectivityManager default network callback, Android validation and sign-in indication, Wi-Fi settings shortcut |
+| Radio | Optional network name and security on a signed iPhone. No inferred frequency or signal | Frequency, band guidance and RSSI when Android 12+ exposes WifiInfo |
+| Site check | Ephemeral URLSession, cellular disabled. Expand Requests for HTTP status, DNS, connection, TLS and first-byte timings when available | Requests bound to the selected active Wi-Fi Network |
 | Sharing | ShareLink | ACTION_SEND chooser |
 
 **On the phone** — model search, band labels, the phone check, hotspot comparison, reports, sharing and settings use native controls. The index and comparison work offline. The six-request check needs a network connection. VPNs can obscure the active route.
@@ -54,11 +54,13 @@ A tap starts six sequential HTTPS GETs to [the website check file](https://smart
 
 A detected route change clears the active run. Start again on the new connection. Android also pauses checks when its system reports a required network sign-in. iOS relies on observable path changes and may miss a switch between similar networks.
 
-No account, analytics SDK, discovery, location request, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
+On iPhone, **Show network name and security** can request precise location permission while the app is in use. iOS gates access to Wi-Fi identity behind this permission. The app does not request coordinates. You can decline and still run the check. Network names and local addresses stay out of shared reports. The simulator uses the Mac connection and cannot show radio details. A reused HTTPS connection may have no new DNS or TLS timing.
+
+No account, analytics SDK, discovery, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
 
-- iOS. Open ios/WifiDoctor.xcodeproj in Xcode, select WifiDoctor and an iOS 17+ simulator. Configure your own signing team for a physical device.
+- iOS. Open ios/WifiDoctor.xcodeproj in Xcode, select WifiDoctor and an iOS 17+ simulator. For a physical device, use a signing team and profile with the Access WiFi Information capability.
 - Android. Open android/ in Android Studio with SDK 36, a compatible bundled JDK and Gradle wrapper support. Set ANDROID_HOME or local.properties. The first build needs access to the Gradle, Google and Maven repositories.
 - The catalog ships in both binaries. No website checkout, API keys or Node runtime are required for app builds.
 
@@ -94,7 +96,7 @@ The optional Python 3 check compares a local website build with the model index,
 | Milestone | Progress | What remains |
 | --- | --- | --- |
 | 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Simulator scope only |
-| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
+| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android emulator checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
 | 0.3 Field checks | **Planned** | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
 | 0.4 Accessibility and languages | **Planned** | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
 | 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android error recovery was checked in the emulator. | Verify live model matching, router selection and source links on both platforms after the website update |

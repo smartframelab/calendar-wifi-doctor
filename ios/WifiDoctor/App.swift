@@ -1,4 +1,7 @@
 import Charts
+import CoreLocation
+import Network
+import NetworkExtension
 import SwiftUI
 import WebKit
 
@@ -148,14 +151,14 @@ struct Home: View {
                 Text("ms").foregroundStyle(.secondary)
               }
             } else {
-              Image(systemName: doctor.samples.isEmpty ? "wifi" : "wifi.exclamationmark")
+              Image(systemName: doctor.samples.isEmpty ? "wifi" : "network.slash")
                 .font(.system(size: 44, weight: .medium)).foregroundStyle(.tint)
             }
           }.frame(width: 116, height: 116)
           Text(doctor.message).font(.title2.bold())
           if let hint = doctor.hint {
             Text(hint)
-            .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
+              .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
           }
           if doctor.running || !doctor.samples.isEmpty {
             Text(doctor.summary).font(.subheadline).foregroundStyle(.secondary)
@@ -178,15 +181,11 @@ struct Home: View {
           }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!doctor.wifi)
             .padding(.top, 6)
         }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
+        if !doctor.details.isEmpty {
+          connectionBreakdown
+        }
         if let path = doctor.path {
-          let protocols = [path.supportsIPv4 ? "IPv4" : "", path.supportsIPv6 ? "IPv6" : ""]
-            .filter { !$0.isEmpty }.joined(separator: "  ")
-          VStack(alignment: .leading, spacing: 14) {
-            Text("This device").font(.headline)
-            LabeledContent("Wi-Fi", value: doctor.wifi ? "Connected" : "Unavailable")
-            if !protocols.isEmpty { LabeledContent("IP support", value: protocols) }
-            LabeledContent("Low Data Mode", value: path.isConstrained ? "On" : "Off")
-          }
+          CurrentNetwork(path: path, wifi: doctor.wifi)
         }
         VStack(alignment: .leading, spacing: 3) {
           Text("Your display").font(.headline)
@@ -196,6 +195,38 @@ struct Home: View {
       }.frame(maxWidth: 560, alignment: .leading)
         .padding(.horizontal, 22).padding(.vertical, 10)
     }
+  }
+
+  private var connectionBreakdown: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Connection details").font(.headline)
+      Text("smartframelab.com/wifi-check.txt").font(.footnote).foregroundStyle(.secondary)
+      if let first = doctor.details.first {
+        if let dns = first.dns { LabeledContent("DNS lookup", value: "\(dns) ms") }
+        if let connect = first.connection {
+          LabeledContent("Connection setup", value: "\(connect) ms")
+        }
+        if let tls = first.tls { LabeledContent("TLS handshake", value: "\(tls) ms") }
+        if let firstByte = first.firstByte {
+          LabeledContent("Time to first byte", value: "\(firstByte) ms")
+        }
+      }
+      DisclosureGroup("Requests (\(doctor.details.count))") {
+        ForEach(doctor.details.indices, id: \.self) { i in
+          let item = doctor.details[i]
+          HStack {
+            Text("\(i+1)").foregroundStyle(.secondary)
+            Text(item.result)
+            Spacer()
+            Text("\(item.elapsed) ms").monospacedDigit()
+          }.font(.subheadline).padding(.vertical, 5)
+        }
+        Text(
+          "Phase timings are from the first request. Each total includes any wait for an error response."
+        )
+        .font(.footnote).foregroundStyle(.secondary)
+      }
+    }.monospacedDigit()
   }
 
   var devices: some View {
@@ -421,5 +452,188 @@ private struct SiteReader: UIViewRepresentable {
     ) {
       if (error as NSError).code != NSURLErrorCancelled { reader.failed = true }
     }
+  }
+}
+
+private struct InterfaceInfo {
+  var name = ""
+  var ipv4 = ""
+  var mask = ""
+  var ipv6: [String] = []
+  var mtu = 0
+
+  static func numeric(_ address: UnsafeMutablePointer<sockaddr>?) -> String {
+    guard let address else { return "" }
+    var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+    guard
+      getnameinfo(
+        address, socklen_t(address.pointee.sa_len), &buffer, socklen_t(buffer.count), nil, 0,
+        NI_NUMERICHOST) == 0
+    else { return "" }
+    return String(cString: buffer)
+  }
+
+  static func read(_ name: String) -> Self {
+    var result = Self(name: name)
+    var head: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&head) == 0, let head else { return result }
+    defer { freeifaddrs(head) }
+    for entry in sequence(first: head, next: { $0.pointee.ifa_next }) {
+      let row = entry.pointee
+      guard String(cString: row.ifa_name) == name, let addr = row.ifa_addr else { continue }
+      switch Int32(addr.pointee.sa_family) {
+      case AF_INET:
+        result.ipv4 = numeric(addr)
+        result.mask = numeric(row.ifa_netmask)
+      case AF_INET6:
+        let ip = numeric(addr)
+        if !ip.isEmpty { result.ipv6.append(ip) }
+      case AF_LINK:
+        if let data = row.ifa_data {
+          result.mtu = Int(data.assumingMemoryBound(to: if_data.self).pointee.ifi_mtu)
+        }
+      default: break
+      }
+    }
+    return result
+  }
+}
+
+@MainActor private final class WirelessAccess: NSObject, ObservableObject, CLLocationManagerDelegate
+{
+  @Published var ssid = ""
+  @Published var security = ""
+  @Published var permissionNeeded = false
+  private var manager: CLLocationManager?
+  private var requestID = UUID()
+
+  func request() {
+    let location = CLLocationManager()
+    manager = location
+    location.delegate = self
+    if location.authorizationStatus == .notDetermined {
+      location.requestWhenInUseAuthorization()
+    } else {
+      update()
+    }
+  }
+
+  nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    Task { @MainActor [weak self] in self?.update() }
+  }
+
+  func update(active: Bool = true) {
+    let id = UUID()
+    requestID = id
+    ssid = ""
+    security = ""
+    guard active else { return }
+    #if !targetEnvironment(simulator)
+      if let manager {
+        permissionNeeded =
+          [.restricted, .denied].contains(manager.authorizationStatus)
+          || (manager.authorizationStatus != .notDetermined
+            && manager.accuracyAuthorization != .fullAccuracy)
+      }
+      NEHotspotNetwork.fetchCurrent { [weak self] network in
+        guard let self, self.requestID == id, let network else { return }
+        self.ssid = network.ssid
+        switch network.securityType {
+        case .open: self.security = "Open"
+        case .WEP: self.security = "WEP"
+        case .personal: self.security = "WPA family · Personal"
+        case .enterprise: self.security = "WPA family · Enterprise"
+        default: self.security = "Not reported"
+        }
+      }
+    #endif
+  }
+}
+
+private struct CurrentNetwork: View {
+  let path: Network.NWPath
+  let wifi: Bool
+  @StateObject private var access = WirelessAccess()
+  @Environment(\.scenePhase) var phase
+  @State private var info = InterfaceInfo()
+  @State private var dns: [String] = []
+  @State private var refreshed = Date.now
+
+  func refresh() {
+    let interface = path.availableInterfaces.first { $0.type == .wifi }
+    info = wifi ? InterfaceInfo.read(interface?.name ?? "en0") : InterfaceInfo()
+    dns = wifi ? SystemResolvers() : []
+    access.update(active: wifi)
+    refreshed = .now
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text("Current Wi-Fi").font(.title3.bold())
+        Spacer()
+        Text(refreshed, style: .time).font(.caption).foregroundStyle(.secondary)
+        Button(action: refresh) {
+          Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Refresh network details")
+      }
+      #if targetEnvironment(simulator)
+        Label("Simulator · Mac connection", systemImage: "desktopcomputer").font(
+          .subheadline.bold())
+        Text(
+          "These settings come from the simulator. Wi-Fi name, security, band and signal are unavailable here."
+        )
+        .font(.footnote).foregroundStyle(.secondary)
+      #else
+        if wifi {
+          if !access.ssid.isEmpty {
+            LabeledContent("Network", value: access.ssid)
+            LabeledContent("Security", value: access.security)
+          } else {
+            Text(
+              "iOS may require precise location access to show the network name and security. The app never requests coordinates."
+            )
+            .font(.footnote).foregroundStyle(.secondary)
+            if access.permissionNeeded {
+              Link(
+                "Open app settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+            } else {
+              Button("Show network name and security") { access.request() }
+            }
+          }
+          Text("iOS does not report the Wi-Fi band or signal level here.").font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+      #endif
+      LabeledContent("Wi-Fi route", value: wifi ? "Active" : "Unavailable")
+      if wifi {
+        if !info.name.isEmpty { LabeledContent("Interface", value: info.name) }
+        LabeledContent("IPv4 address", value: info.ipv4.isEmpty ? "Not reported" : info.ipv4)
+        if !info.mask.isEmpty { LabeledContent("Subnet mask", value: info.mask) }
+        let gateways = path.gateways.map { String(describing: $0) }
+        LabeledContent(
+          "Gateway", value: gateways.isEmpty ? "Not reported" : gateways.joined(separator: "\n"))
+        LabeledContent(
+          "System DNS",
+          value: dns.isEmpty
+            ? (path.supportsDNS ? "Configured" : "Not reported") : dns.joined(separator: "\n"))
+        if !info.ipv6.isEmpty {
+          DisclosureGroup("IPv6 addresses (\(info.ipv6.count))") {
+            ForEach(info.ipv6, id: \.self) { Text($0).font(.footnote.monospaced()) }
+          }
+        } else {
+          LabeledContent("IPv6", value: path.supportsIPv6 ? "Supported" : "Not reported")
+        }
+        if info.mtu > 0 { LabeledContent("MTU", value: "\(info.mtu) bytes") }
+        LabeledContent("Low Data Mode", value: path.isConstrained ? "On" : "Off")
+        LabeledContent("Metered by iOS", value: path.isExpensive ? "Yes" : "No")
+        Text("Network names and addresses stay on this screen and are excluded from reports.").font(
+          .footnote
+        ).foregroundStyle(.secondary)
+      }
+    }.font(.subheadline)
+      .onAppear(perform: refresh)
+      .onChange(of: path) { refresh() }
+      .onChange(of: phase) { if phase == .active { refresh() } }
   }
 }
