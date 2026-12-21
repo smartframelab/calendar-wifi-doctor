@@ -20,7 +20,10 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun Tools(d: Doctor) {
     var sheet by remember { mutableStateOf("") }
-    FilledTonalButton({ sheet = "Placement" }, Modifier.fillMaxWidth()) { Text(tr("Compare locations")) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
+        FilledTonalButton({ sheet = "BLE" }, Modifier.weight(1f)) { Text(tr("Bluetooth services")) }
+    }
     SignalPanel(d)
     FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text(tr("Nearby Wi-Fi")) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -31,7 +34,8 @@ internal fun Tools(d: Doctor) {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"), R.drawable.tool_nearby, open) } }
     }
-    if (sheet == "Placement") Placement(d) { sheet = "" }
+    if (sheet == "BLE") BluetoothCheck { sheet = "" }
+    else if (sheet == "Placement") Placement(d) { sheet = "" }
     else if (sheet == "Environment") Environment(d) { sheet = "" }
     else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
 }

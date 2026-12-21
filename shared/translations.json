@@ -371,7 +371,20 @@
     "Measure again": "重新测量",
     "Lower median at the display": "本次屏幕处信号中位数较低",
     "Higher median at the display": "本次屏幕处信号中位数较高",
-    "Small differences can vary. Repeat the test and check delivery on the display.": "小幅差异可能来自信号波动。建议复测，并在屏幕上确认是否收到内容。"
+    "Small differences can vary. Repeat the test and check delivery on the display.": "小幅差异可能来自信号波动。建议复测，并在屏幕上确认是否收到内容。",
+    "Bluetooth services": "蓝牙服务",
+    "Open setup on the display. Look for Bluetooth LE services for 15 seconds, even before Wi-Fi setup.": "打开屏幕的配网页面，再启动 15 秒低功耗蓝牙搜索。无需先连 Wi-Fi。",
+    "Turn on Bluetooth and try again.": "请开启蓝牙后重试。",
+    "Bluetooth LE unavailable": "无法使用低功耗蓝牙",
+    "Android could not start the search. Wait a minute and retry.": "Android 无法启动搜索，请稍等一分钟再试。",
+    "Bluetooth activity detected without public service IDs.": "收到蓝牙广播，但没有公开服务编号。",
+    "Allow Nearby devices to scan. No pairing or saved identifiers.": "请允许访问「附近的设备」。无需配对，标识符不会保存。",
+    "Android requires location access for Bluetooth scans. No pairing or saved identifiers.": "此 Android 版本扫描蓝牙需要定位权限。无需配对，标识符不会保存。",
+    "Some displays advertise only during setup. Check delivery with a new photo or event.": "有些设备仅在配网期间广播。可发送新照片或日程确认是否收到。",
+    "One device can advertise several services. An ID cannot confirm the model or Wi-Fi status.": "一台设备可能广播多种服务。仅凭编号无法确认型号或 Wi-Fi 连接状态。",
+    "Battery service": "电池服务",
+    "Device information service": "设备信息服务",
+    "Advertised service": "广播服务"
   },
   "es": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "No se detectó 2,4 GHz. Revisa las bandas del router.",
@@ -745,7 +758,20 @@
     "Measure again": "Volver a medir",
     "Lower median at the display": "Mediana inferior junto a la pantalla",
     "Higher median at the display": "Mediana superior junto a la pantalla",
-    "Small differences can vary. Repeat the test and check delivery on the display.": "Las diferencias pequeñas pueden variar. Repite y verifica la entrega en la pantalla."
+    "Small differences can vary. Repeat the test and check delivery on the display.": "Las diferencias pequeñas pueden variar. Repite y verifica la entrega en la pantalla.",
+    "Bluetooth services": "Servicios Bluetooth",
+    "Open setup on the display. Look for Bluetooth LE services for 15 seconds, even before Wi-Fi setup.": "Abre la configuración de la pantalla y busca servicios Bluetooth LE durante 15 segundos, incluso sin Wi-Fi.",
+    "Turn on Bluetooth and try again.": "Activa Bluetooth y vuelve a intentarlo.",
+    "Bluetooth LE unavailable": "Bluetooth LE no disponible",
+    "Android could not start the search. Wait a minute and retry.": "Android no pudo iniciar la búsqueda. Espera un minuto y repite.",
+    "Bluetooth activity detected without public service IDs.": "Hay actividad Bluetooth sin identificadores de servicio públicos.",
+    "Allow Nearby devices to scan. No pairing or saved identifiers.": "Permite el acceso a dispositivos cercanos. No se empareja ni se guardan identificadores.",
+    "Android requires location access for Bluetooth scans. No pairing or saved identifiers.": "Android requiere ubicación para buscar por Bluetooth. No se empareja ni se guardan identificadores.",
+    "Some displays advertise only during setup. Check delivery with a new photo or event.": "Algunas pantallas solo se anuncian durante la configuración. Comprueba la recepción con una foto o evento.",
+    "One device can advertise several services. An ID cannot confirm the model or Wi-Fi status.": "Un equipo puede anunciar varios servicios. El identificador no confirma el modelo ni el estado del Wi-Fi.",
+    "Battery service": "Servicio de batería",
+    "Device information service": "Servicio de información del dispositivo",
+    "Advertised service": "Servicio anunciado"
   },
   "de": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "Kein 2,4 GHz erkannt. Routereinstellungen prüfen.",
@@ -1119,7 +1145,20 @@
     "Measure again": "Erneut messen",
     "Lower median at the display": "Niedrigerer Median am Display",
     "Higher median at the display": "Höherer Median am Display",
-    "Small differences can vary. Repeat the test and check delivery on the display.": "Kleine Unterschiede können schwanken. Erneut messen und Empfang am Display prüfen."
+    "Small differences can vary. Repeat the test and check delivery on the display.": "Kleine Unterschiede können schwanken. Erneut messen und Empfang am Display prüfen.",
+    "Bluetooth services": "Bluetooth-Dienste",
+    "Open setup on the display. Look for Bluetooth LE services for 15 seconds, even before Wi-Fi setup.": "Einrichtung am Display öffnen und 15 Sekunden nach Bluetooth-LE-Diensten suchen. Das geht auch ohne WLAN.",
+    "Turn on Bluetooth and try again.": "Bluetooth einschalten und erneut versuchen.",
+    "Bluetooth LE unavailable": "Bluetooth LE nicht verfügbar",
+    "Android could not start the search. Wait a minute and retry.": "Android konnte die Suche nicht starten. Nach einer Minute erneut versuchen.",
+    "Bluetooth activity detected without public service IDs.": "Bluetooth-Aktivität ohne öffentliche Dienst-IDs erkannt.",
+    "Allow Nearby devices to scan. No pairing or saved identifiers.": "Zugriff auf Geräte in der Nähe erlauben. Keine Kopplung oder Speicherung von Kennungen.",
+    "Android requires location access for Bluetooth scans. No pairing or saved identifiers.": "Android benötigt Standortzugriff zur Bluetooth-Suche. Keine Kopplung oder Speicherung von Kennungen.",
+    "Some displays advertise only during setup. Check delivery with a new photo or event.": "Manche Displays senden nur während der Einrichtung. Empfang mit Foto oder Termin prüfen.",
+    "One device can advertise several services. An ID cannot confirm the model or Wi-Fi status.": "Ein Gerät kann mehrere Dienste melden. Eine ID belegt weder Modell noch WLAN-Status.",
+    "Battery service": "Batteriedienst",
+    "Device information service": "Geräteinformationsdienst",
+    "Advertised service": "Gemeldeter Dienst"
   },
   "tr": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "2,4 GHz görünmüyor. Modem bantlarını kontrol edin.",
@@ -1493,6 +1532,19 @@
     "Measure again": "Tekrar ölç",
     "Lower median at the display": "Ekran yanında medyan daha düşük",
     "Higher median at the display": "Ekran yanında medyan daha yüksek",
-    "Small differences can vary. Repeat the test and check delivery on the display.": "Küçük farklar değişebilir. Tekrar ölçün ve ekranda teslimatı kontrol edin."
+    "Small differences can vary. Repeat the test and check delivery on the display.": "Küçük farklar değişebilir. Tekrar ölçün ve ekranda teslimatı kontrol edin.",
+    "Bluetooth services": "Bluetooth hizmetleri",
+    "Open setup on the display. Look for Bluetooth LE services for 15 seconds, even before Wi-Fi setup.": "Ekranın kurulumunu açın. Wi-Fi olmadan da Bluetooth LE hizmetlerini 15 saniye arayabilirsiniz.",
+    "Turn on Bluetooth and try again.": "Bluetooth’u açıp tekrar deneyin.",
+    "Bluetooth LE unavailable": "Bluetooth LE kullanılamıyor",
+    "Android could not start the search. Wait a minute and retry.": "Android aramayı başlatamadı. Bir dakika sonra tekrar deneyin.",
+    "Bluetooth activity detected without public service IDs.": "Bluetooth etkinliği var ancak açık hizmet kimliği yok.",
+    "Allow Nearby devices to scan. No pairing or saved identifiers.": "Yakındaki cihazlar iznini verin. Eşleştirme yapılmaz, kimlikler kaydedilmez.",
+    "Android requires location access for Bluetooth scans. No pairing or saved identifiers.": "Bluetooth taraması için Android konum izni ister. Eşleştirme yapılmaz, kimlikler kaydedilmez.",
+    "Some displays advertise only during setup. Check delivery with a new photo or event.": "Bazı ekranlar yalnızca kurulumda yayın yapar. Fotoğraf veya etkinlik göndererek kontrol edin.",
+    "One device can advertise several services. An ID cannot confirm the model or Wi-Fi status.": "Bir cihaz birden fazla hizmet duyurabilir. Kimlik, modeli veya Wi-Fi durumunu doğrulamaz.",
+    "Battery service": "Pil hizmeti",
+    "Device information service": "Cihaz bilgisi hizmeti",
+    "Advertised service": "Duyurulan hizmet"
   }
 }
