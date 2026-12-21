@@ -30,7 +30,7 @@ internal fun Tools(d: Doctor) {
         Box(Modifier.weight(1f)) { QuickTool("API test", R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices", R.drawable.tool_nearby, open) } }
     }
-    if (sheet == "Environment") Environment(d.ssid) { sheet = "" }
+    if (sheet == "Environment") Environment(d) { sheet = "" }
     else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
 }
 

@@ -154,6 +154,14 @@ The optional Python 3 check compares a local website build with the model index,
 
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
+### Android 0.5.0 development preview
+
+Open **Tools → Nearby Wi-Fi → Compare a display**. Search by brand or model, select the exact variant, then tap **Check nearby Wi-Fi**. If you already chose a model in Devices, tap its name to try another. This temporary choice leaves your hotspot comparison intact.
+
+Read the result under your own network name. For example, a phone connected at 5 GHz can still see a 2.4 GHz radio with the same name. On that network an Aura Carver can show a 2.4 GHz match while an Aura Aspen shows both bands. The summary at the top counts all nearby readings, including other networks.
+
+Only readings from the last 60 seconds count. If the manufacturer lists only 2.4 GHz without ruling out 5 GHz, a 5 GHz reading alone stays inconclusive. Unknown models receive no inferred band support. Check security requirements separately, especially for WPA3 or enterprise sign-in. Confirm delivery on the actual display with a new photo or event.
+
 ### Android 0.4.2 development preview
 
 In **Tools → API test**, select **Use SmartFrameLab test URL** or enter a public HTTPS health endpoint. Tap **Send GET**. Each check opens a fresh connection on the phone’s selected Wi-Fi route. DNS can come from Android’s cache. **Not measured** means the client saw no separate timing event, as can happen with a proxy. TCP includes proxy setup where applicable. TLS covers the secure handshake and HTTP runs from sending request headers through receiving response headers. Total time includes client overhead.
@@ -190,7 +198,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.4.0 | Android development build | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
 | 0.4.1 | Android development build | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
 | 0.4.2 | Android development build | DNS, TCP, TLS and HTTP timings for one HTTPS service, with skipped stages and failure guidance. |
-| 0.5 | Planned | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
+| 0.5 | Android development build | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
 | 0.5.1 | Planned | Compare signal at two display locations and record delivery at each spot. |
 | 0.6 | Planned | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
 | 0.6.1 | Planned | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |

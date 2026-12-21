@@ -67,7 +67,10 @@ private fun WifiManager.observations() = scanResults.map {
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("DEPRECATION")
 @Composable
-internal fun Environment(current: String, close: () -> Unit) {
+internal fun Environment(d: Doctor, close: () -> Unit) {
+    val current = d.ssid
+    var model by remember { mutableStateOf(d.model) }
+    var choosing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val wifi = remember { context.applicationContext.getSystemService(WifiManager::class.java) } ?: run { TextButton(close) { Text("Wi-Fi unavailable · Close") }; return }
     val owner = LocalView.current.findViewTreeLifecycleOwner()
@@ -127,11 +130,20 @@ internal fun Environment(current: String, close: () -> Unit) {
             Text("Nearby Wi-Fi", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             TextButton(close) { Text("Done") }
         }
+        FilledTonalButton({ choosing = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(model?.let { it.getString("name") + " · " + it.bands() } ?: "Compare a display")
+        }
+        if (choosing) ModelPicker(d.devices, { choosing = false }) {
+            model = it
+            choosing = false
+        }
         val groups = remember(rows, current, now / 1000) { rows.networks(current, now) }
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Text("Check the bands visible beside your display. Android requires precise location for Wi-Fi scans. Names stay on this screen.")
+                Text(if (model == null) "Android requires precise location for Wi-Fi scans. Names stay on this screen."
+                    else "This phone checks visible bands. A match cannot confirm sign-in or activation. Names stay here.",
+                    style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 when {
                     !enabled -> Text("Enable Wi-Fi on this phone to check nearby networks.")
@@ -178,7 +190,12 @@ internal fun Environment(current: String, close: () -> Unit) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (name == current) Text("Matches your Wi-Fi name", color = MaterialTheme.colorScheme.primary)
                     val recent = points.filter { it.recent(now) }
-                    if (recent.isNotEmpty() && recent.none { it.radio.band == "2.4 GHz" })
+                    val selected = model
+                    if (selected != null) {
+                        val fit = bandFit(selected.getString("band"), points, now)
+                        Text(fit.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(fit.advice, style = MaterialTheme.typography.bodyMedium)
+                    } else if (recent.isNotEmpty() && recent.none { it.radio.band == "2.4 GHz" })
                         Text("2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.")
                     points.sortedBy { it.radio.mhz }.forEach { point ->
                         val r = point.radio

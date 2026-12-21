@@ -583,7 +583,7 @@ private fun openLink(context: Context, url: String) {
     }
 }
 
-private fun JSONObject.bands() = when(getString("band")) {
+internal fun JSONObject.bands() = when(getString("band")) {
     "single" -> "2.4 GHz only"
     "listed24" -> "2.4 GHz listed · 5 GHz unclear"
     "dual" -> "2.4 and 5 GHz"
@@ -758,7 +758,7 @@ private fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading("GitHub · Source & license")
-                Text("v0.4.2-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.5.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {
