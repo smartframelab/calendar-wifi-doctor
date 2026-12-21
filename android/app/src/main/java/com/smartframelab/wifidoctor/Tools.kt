@@ -21,17 +21,17 @@ import kotlinx.coroutines.delay
 internal fun Tools(d: Doctor) {
     var sheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     Button({ sheet = "Display" }, Modifier.fillMaxWidth()) { Text(tr("Read display settings")) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    ToolRow {
         FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
         FilledTonalButton({ sheet = "BLE" }, Modifier.weight(1f)) { Text(tr("Bluetooth services")) }
     }
     SignalPanel(d)
     FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text(tr("Nearby Wi-Fi")) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    ToolRow {
         Box(Modifier.weight(1f)) { QuickTool(tr("Network details"), R.drawable.tool_network) { sheet = "Network" } }
         Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"), R.drawable.tool_hotspot) { d.tab = 5 } }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    ToolRow {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"), R.drawable.tool_nearby, open) } }
     }
@@ -71,7 +71,7 @@ private fun SignalPanel(d: Doctor) {
         }
         val values = history.mapNotNull { it.dbm }
         val current = history.lastOrNull()?.dbm
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        ToolRow {
             Text(current?.let { "$it dBm" } ?: "—", Modifier.weight(1f),
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(listOfNotNull(r.band.takeIf { it.isNotBlank() }, r.channel?.let { "Ch $it" }).joinToString(" · "))
@@ -99,7 +99,7 @@ private fun SignalPanel(d: Doctor) {
         if (paused) Text(tr("Chart paused. Restart clears the trace."))
         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
         listOf(tr("Wi-Fi standard") to r.standard, tr("Security") to r.security).forEach { (label, value) ->
-            Row {
+            ToolRow {
                 Text(label, Modifier.weight(1f))
                 Text(value?.let(::tr) ?: tr("Unavailable"), fontWeight = FontWeight.Medium)
             }

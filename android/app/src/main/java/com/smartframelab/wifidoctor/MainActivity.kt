@@ -1,7 +1,7 @@
 package com.smartframelab.wifidoctor
 
 import android.app.Application
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
@@ -274,6 +274,16 @@ class Doctor(app: Application) : AndroidViewModel(app) {
 
 }
 
+@Composable
+internal fun largeType() = LocalDensity.current.fontScale >= 1.3f
+
+@Composable
+internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (largeType()) 1 else 2,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
 @Composable private fun App(d: Doctor) {
     val dark = d.theme == 2 || (d.theme == 0 && isSystemInDarkTheme())
     val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF202024))
@@ -291,11 +301,27 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Build,Icons.Default.List,Icons.Default.Settings)
     MaterialTheme(colorScheme=colors) {
         Scaffold(bottomBar={
-            NavigationBar(containerColor=colors.surface) {
+            val selectedTab = if (d.tab == 5) 2 else d.tab
+            val measure = androidx.compose.ui.text.rememberTextMeasurer()
+            val style = MaterialTheme.typography.labelSmall
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = with(LocalDensity.current) { (maxWidth / names.size - 12.dp).toPx() }
+            if (largeType() || names.any { measure.measure(it, style).size.width > available }) {
+                val state = rememberLazyListState()
+                LaunchedEffect(selectedTab) { state.scrollToItem(selectedTab) }
+                LazyRow(Modifier.background(colors.surface).navigationBarsPadding().fillMaxWidth(),
+                    state = state, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    itemsIndexed(names) { i, name ->
+                        FilterChip(selected = selectedTab == i, onClick = { d.tab = i },
+                            label = { Text(name) }, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp))
+                    }
+                }
+            } else NavigationBar(containerColor=colors.surface) {
                 names.forEachIndexed { i,name ->
                     NavigationBarItem(d.tab==i || (i==2 && d.tab==5),{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall) },
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=colors.primary,selectedTextColor=colors.primary,indicatorColor=colors.primary.copy(alpha=.09f)))
                 }
+            }
             }
         }) { insets ->
             key(d.tab) {
@@ -326,7 +352,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                             }
                             Panel {
                                 repeat(3) { i ->
-                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                    ToolRow {
                                         Text(tr(d.stages.getJSONObject(i).getString("name")), Modifier.weight(1f))
                                         Text(if(d.answers[i]==0) tr("Display untested") else tr(d.outcomes.getString(d.answers[i])),fontWeight=FontWeight.SemiBold)
                                     }
@@ -358,7 +384,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     }
 }
 
-@Composable private fun Heading(text:String) = Text(text,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+@Composable private fun Heading(text:String) = Text(text,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
 // Same geometry as SmartFrameLab /brand/icon.svg, with extra weight at small sizes.
 @Composable private fun LabSignature() {
     val context = LocalContext.current
@@ -412,7 +438,10 @@ private fun openLink(context: Context, url: String) {
 @Composable private fun ResponseChart(samples:List<Int?>) {
     val accent=MaterialTheme.colorScheme.primary
     val max=samples.filterNotNull().maxOrNull()?.coerceAtLeast(1) ?: return
-    Canvas(Modifier.fillMaxWidth(.78f).height(38.dp)) {
+    val description = samples.mapIndexed { i, ms ->
+        tr("Request") + " \${i+1}: " + (ms?.let { "$it ms" } ?: tr("Failed"))
+    }.joinToString(", ")
+    Canvas(Modifier.fillMaxWidth(.78f).height(38.dp).semantics { contentDescription = description }) {
         var prev:Offset?=null
         samples.forEachIndexed { index,value ->
             val point=if(value==null) null else Offset(index*size.width/(ProbeResult.count-1),size.height*(1f-value.toFloat()/max))
@@ -429,8 +458,10 @@ private fun openLink(context: Context, url: String) {
 @Composable private fun Check(d:Doctor) {
     val accent=MaterialTheme.colorScheme.primary
     var sheet by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text("Wi-Fi Doctor",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        maxItemsInEachRow = if (largeType()) 1 else 2) {
+        Text("Wi-Fi Doctor",Modifier.align(Alignment.CenterVertically).semantics { heading() },
+            style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
     }
     Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
@@ -449,23 +480,26 @@ private fun openLink(context: Context, url: String) {
     }
     if (!d.hosting || d.connected) Panel {
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            val fraction by animateFloatAsState(d.samples.size.toFloat()/ProbeResult.count,label=tr("Request progress"))
-            Box(Modifier.size(124.dp),contentAlignment=Alignment.Center) {
+            val fraction = d.samples.size.toFloat() / ProbeResult.count
+            if (largeType()) {
+                if (d.running) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                else d.median?.let { Text("$it ms", style = MaterialTheme.typography.headlineMedium) }
+            } else Box(Modifier.size(124.dp),contentAlignment=Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                     val stroke=Stroke(6.dp.toPx(),cap=StrokeCap.Round)
                     drawArc(accent.copy(alpha=.10f),135f,270f,false,style=stroke)
                     if(fraction>0) drawArc(accent,135f,270f*fraction,false,style=stroke)
                 }
                 when {
-                    d.running -> CircularProgressIndicator(Modifier.size(36.dp))
+                    d.running -> Text("\${d.samples.size}/\${ProbeResult.count}", Modifier.clearAndSetSemantics { })
                     d.median != null -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(d.median.toString(),fontSize=32.sp,fontWeight=FontWeight.SemiBold)
+                        Text(d.median.toString(),fontSize=if ((d.median ?: 0) >= 1000) 22.sp else 32.sp,fontWeight=FontWeight.SemiBold)
                         Text("ms")
                     }
                     else -> Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(56.dp),tint=accent)
                 }
             }
-            Heading(when {
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Heading(when {
                 d.running -> tr("Checking Wi-Fi…")
                 d.portal -> tr("Sign in to Wi-Fi")
                 !d.connected -> tr("Wi-Fi offline")
@@ -473,7 +507,7 @@ private fun openLink(context: Context, url: String) {
                 d.median == null -> tr("No verified replies")
                 d.samples.any { it == null } -> tr("Some requests failed")
                 else -> tr("Median response")
-            })
+            }) }
             if(d.running || d.samples.isNotEmpty()) CopyLine(d.summary)
             if(d.samples.isNotEmpty()) ResponseChart(d.samples)
             if(!d.running && d.attempts.isNotEmpty()) TextButton({sheet="Requests"}) {Text(tr("Request details  ›"))}
@@ -484,11 +518,11 @@ private fun openLink(context: Context, url: String) {
         Text(d.guidance,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text(tr("Open network details")) }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    ToolRow {
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"),R.drawable.tool_nearby,open) } }
         Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"),R.drawable.tool_hotspot){d.tab=5} }
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    ToolRow {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"),R.drawable.tool_api){sheet="Service"} }
         Box(Modifier.weight(1f)) { QuickTool(tr("Network details"),R.drawable.tool_network){sheet="Network"} }
     }
@@ -763,7 +797,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading(tr("GitHub · Source & license"))
-                Text("v0.7.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.8.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {
@@ -927,7 +961,7 @@ private fun CheckHistory(d: Doctor) {
                 val active = index in selected
                 Surface(onClick = {
                     selected = if (active) selected - index else (selected + index).takeLast(2)
-                }, shape = RoundedCornerShape(18.dp), color = if (active) MaterialTheme.colorScheme.primaryContainer
+                }, modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = androidx.compose.ui.state.ToggleableState(active) }, shape = RoundedCornerShape(18.dp), color = if (active) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceVariant) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(active, null)

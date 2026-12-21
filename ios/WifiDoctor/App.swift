@@ -44,7 +44,7 @@ private struct LabSignature: View {
             Path(CGRect(x: 127, y: 127, width: 15, height: 15)),
             with: .color(Color(red: 216 / 255, green: 74 / 255, blue: 58 / 255)))
         }.frame(width: 25, height: 25)
-        Text("SMARTFRAMELAB").font(.caption.weight(.semibold)).tracking(1.2)
+        Text("SMARTFRAMELAB").font(.caption.weight(.semibold)).tracking(1.2).lineLimit(1).minimumScaleFactor(0.55)
       }
       .foregroundStyle(.primary)
       .frame(minHeight: 44)
@@ -200,6 +200,7 @@ struct Home: View {
   @State private var activeTool: Tool?
   @StateObject private var networkName = WirelessAccess()
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private func quickTool(_ name: String, _ icon: String, _ action: @escaping () -> Void)
     -> some View
@@ -217,7 +218,10 @@ struct Home: View {
       activeTool = .network
     } label: {
       HStack(spacing: 14) {
-        Image(systemName: doctor.wifi ? "wifi" : "wifi.slash").font(.title2).foregroundStyle(.tint)
+        if !typeSize.isAccessibilitySize {
+          Image(systemName: doctor.wifi ? "wifi" : "wifi.slash").font(.title2).foregroundStyle(.tint)
+            .accessibilityHidden(true)
+        }
         VStack(alignment: .leading, spacing: 4) {
           Text(
             doctor.wifi
@@ -225,18 +229,19 @@ struct Home: View {
           ).font(.headline)
           #if targetEnvironment(simulator)
             Text(doctor.wifi ? tr("Simulator · Mac connection") : tr("No Wi-Fi route"))
-              .font(.subheadline).foregroundStyle(.secondary)
+              .font(.subheadline).foregroundStyle(Color.primary.opacity(0.76))
           #else
             Text(
               doctor.wifi
                 ? (networkName.security.isEmpty ? tr("Wi-Fi route active") : tr(networkName.security))
                 : tr("No Wi-Fi route")
             )
-            .font(.subheadline).foregroundStyle(.secondary)
+            .font(.subheadline).foregroundStyle(Color.primary.opacity(0.76))
           #endif
         }
-        Spacer()
-        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.right").font(.system(size: 16, weight: .bold))
+          .foregroundStyle(.tint).accessibilityHidden(true)
       }.panel().contentShape(Rectangle())
     }.buttonStyle(.plain)
       .onAppear { networkName.update(active: doctor.wifi) }
@@ -246,7 +251,7 @@ struct Home: View {
   private var shortcuts: some View {
     LazyVGrid(
       columns: Array(
-        repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2),
+        repeating: GridItem(.flexible(), spacing: 12), count: typeSize >= .xxLarge ? 1 : 2),
       spacing: 12
     ) {
       quickTool(tr("Nearby Devices"), "dot.radiowaves.left.and.right") { nearby = true }
@@ -264,12 +269,12 @@ struct Home: View {
         .stroke(brandTint, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(
           .degrees(135)
         )
-        .animation(.easeOut(duration: 0.25), value: doctor.samples.count)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: doctor.samples.count)
       if doctor.running {
-        ProgressView().controlSize(.large)
+        Text("\(doctor.samples.count)/\(ProbeResult.count)").font(.headline.monospacedDigit())
       } else if let ms = doctor.median {
         VStack(spacing: 0) {
-          Text("\(ms)").font(.system(size: 32, weight: .semibold, design: .rounded))
+          Text("\(ms)").font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: 92)
           Text("ms").foregroundStyle(.secondary)
         }
       } else {
@@ -278,6 +283,7 @@ struct Home: View {
         ).foregroundStyle(.tint)
       }
     }.frame(width: 116, height: 116)
+      .accessibilityHidden(true)
   }
   private var responseChart: some View {
     Chart(doctor.samples.indices, id: \.self) { i in
@@ -290,6 +296,12 @@ struct Home: View {
       }
     }.chartXScale(domain: 0...ProbeResult.count - 1).chartXAxis(.hidden).chartYAxis(.hidden).frame(
       width: 185, height: 40)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(tr("Request details ›"))
+      .accessibilityValue(doctor.samples.enumerated().map { index, value in
+        let time = value.map { "\($0) ms" } ?? tr("Failed")
+        return "\(tr("Request")) \(index + 1), \(time)"
+      }.joined(separator: ", "))
   }
   var check: some View {
     ScrollView {
@@ -304,9 +316,12 @@ struct Home: View {
           }
           .accessibilityLabel(tr("Open settings")).foregroundStyle(.primary)
         }
-        HStack {
+        let titleLayout = typeSize >= .xxLarge
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+          : AnyLayout(HStackLayout())
+        titleLayout {
           Text("Wi-Fi Doctor").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-          Spacer()
+          if typeSize < .xxLarge { Spacer() }
           Button(model == nil ? tr("Choose display") : tr("My display")) { tab = 1 }.font(
             .subheadline.weight(.medium))
         }
@@ -315,11 +330,20 @@ struct Home: View {
           checkRow(tr("Record hotspot delivery"), icon: "personalhotspot", destination: 2).panel()
         } else {
           VStack(spacing: 12) {
-            gauge
-            Text(doctor.message).font(.title2.bold())
+            if typeSize >= .xxLarge {
+              if doctor.running {
+                ProgressView(value: Double(doctor.samples.count), total: Double(ProbeResult.count))
+                  .accessibilityLabel(tr("Request progress"))
+              } else if let ms = doctor.median {
+                Text("\(ms) ms").font(.title.bold()).monospacedDigit().accessibilityHidden(true)
+              }
+            } else {
+              gauge
+            }
+            Text(doctor.message).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if let hint = doctor.hint {
               Text(hint)
-                .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: 310)
+                .font(.subheadline).foregroundStyle(Color.primary.opacity(0.76)).frame(maxWidth: 310)
             }
             if doctor.running || !doctor.samples.isEmpty {
               CopyResult(value: doctor.summary)

@@ -40,6 +40,10 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
+## Accessibility in development builds
+
+With larger text, the home screen stacks shortcuts and moves timing results outside the gauge. On Android, swipe the bottom tab strip horizontally if the labels need more room. The selected history rows expose their checked state to accessibility services. Both apps give the response chart a text equivalent with each request number and its timing or failure. Android updates the gauge in steps. On iOS, Reduce Motion turns off the gauge animation.
+
 ## Compare phone checks on Android 0.7
 
 Turn on **Settings → Keep up to five phone checks** before running two checks. Open **Report** and select two rows. The arrow runs from the earlier check to the later one. Compare verified replies first. A lower median with fewer replies can hide timeouts. A dash means no verified timing was available. Older text summaries remain readable until they roll out of history.
@@ -239,7 +243,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.6 | Android development build | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
 | 0.6.1 | Android development build | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
 | 0.7 | Android development build | Compare saved sessions and preview a redacted export. |
-| 0.8 | Five languages in development builds | Check TalkBack, VoiceOver, large text, contrast and reduced motion. |
+| 0.8 | In development | Adaptive layouts and chart descriptions on both platforms. TalkBack and VoiceOver listening tests remain open. |
 | 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
