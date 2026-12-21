@@ -797,7 +797,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading(tr("GitHub · Source & license"))
-                Text("v0.8.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.8.0 · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {

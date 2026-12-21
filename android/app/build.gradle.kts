@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 12
-        versionName = "0.8.0-dev"
+        versionName = "0.8.0"
     }
     sourceSets["main"].assets.srcDir("../../shared")
     buildFeatures { compose = true; buildConfig = true }

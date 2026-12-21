@@ -615,7 +615,7 @@ struct Home: View {
                 Image("GitHubMark").resizable().frame(width: 32, height: 32)
                 VStack(alignment: .leading) {
                   Text(tr("GitHub · Source & license")).font(.headline)
-                  Text("v0.3.0 · Dec 20, 2026").font(.caption)
+                  Text("v0.8.0 · Dec 21, 2026").font(.caption)
                 }
               }
               HStack {

@@ -14,7 +14,7 @@
 
 *Wi-Fi Doctor 0.3.0 on Android and iOS. Select an image to enlarge it.*
 
-**Public preview 0.3.0** · Android 8+ · iOS 17+
+**Public preview 0.8.0** · Android 8+ · iOS 17+
 
 [Download the signed Android APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest) · [Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
 
@@ -40,7 +40,7 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
-## Accessibility in development builds
+## Accessibility in 0.8.0
 
 With larger text, the home screen stacks shortcuts and moves timing results outside the gauge. On Android, swipe the bottom tab strip horizontally if the labels need more room. The selected history rows expose their checked state to accessibility services. Both apps give the response chart a text equivalent with each request number and its timing or failure. Android updates the gauge in steps. On iOS, Reduce Motion turns off the gauge animation.
 
@@ -235,15 +235,15 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | Version | Progress | What you can check |
 | --- | --- | --- |
 | 0.1–0.3 | Public preview | Model lookup, phone requests, nearby AirPlay and Cast services, hotspot comparison, reports and appearance settings. |
-| 0.4.0 | Android development build | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
-| 0.4.1 | Android development build | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
-| 0.4.2 | Android development build | DNS, TCP, TLS and HTTP timings for one HTTPS service, with skipped stages and failure guidance. |
-| 0.5 | Android development build | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
-| 0.5.1 | Android development build | Compare signal at two display locations and record delivery at each spot. |
-| 0.6 | Android development build | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
-| 0.6.1 | Android development build | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
-| 0.7 | Android development build | Compare saved sessions and preview a redacted export. |
-| 0.8 | In development | Adaptive layouts and chart descriptions on both platforms. TalkBack and VoiceOver listening tests remain open. |
+| 0.4.0 | Android 0.8.0 | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
+| 0.4.1 | Android 0.8.0 | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
+| 0.4.2 | Android 0.8.0 | DNS, TCP, TLS and HTTP timings for one HTTPS service, with skipped stages and failure guidance. |
+| 0.5 | Android 0.8.0 | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
+| 0.5.1 | Android 0.8.0 | Compare signal at two display locations and record delivery at each spot. |
+| 0.6 | Android 0.8.0 | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
+| 0.6.1 | Android 0.8.0 | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
+| 0.7 | Android 0.8.0 | Compare saved sessions and preview a redacted export. |
+| 0.8 | Public preview | Adaptive layouts and chart descriptions on both platforms. TalkBack and VoiceOver listening tests remain open. |
 | 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
