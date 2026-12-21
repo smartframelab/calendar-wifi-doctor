@@ -40,6 +40,12 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
+## Display settings on Android 0.6.1
+
+Open **Tools → Read display settings**. Photograph the network page or select a screenshot. Keep passwords and QR codes out of view. Check the IPv4 address, gateway and DNS against the display before tapping **Confirm and check**. You can also type them in. Missing or conflicting labels stay blank. These checks explain common address problems without connecting to the display. Closing the sheet discards the values.
+
+The bundled [ML Kit recognizer](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) processes the image locally. Wi-Fi Doctor deletes its temporary camera copy after processing or cancellation. Your source image stays with your camera or photo provider. Images and addresses are excluded from reports. [ML Kit](https://developers.google.com/ml-kit/terms) may send usage and diagnostic data to Google. Debug builds include a sample image for trying the flow.
+
 ## Bluetooth services on Android 0.6.0
 
 Open **Tools → Bluetooth services** beside the display. Put the display on its setup screen and tap **Start search**. This 15-second check works before the display joins Wi-Fi. Android 12 and later request Nearby devices access. Older Android versions require location permission and Location services. Android may filter some beacons. See [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions).
@@ -225,13 +231,13 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.5 | Android development build | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
 | 0.5.1 | Android development build | Compare signal at two display locations and record delivery at each spot. |
 | 0.6 | Android development build | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
-| 0.6.1 | Planned | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
+| 0.6.1 | Android development build | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
 | 0.7 | Planned | Compare saved sessions and preview a redacted export. |
 | 0.8 | Five languages in development builds | Check TalkBack, VoiceOver, large text, contrast and reduced motion. |
 | 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
-Address sweeps, port scans, remote control, background monitoring and telemetry are outside this roadmap.
+Address sweeps, port scans, remote control, background monitoring and first-party telemetry are outside this roadmap.
 
 ## Wi-Fi Doctor coverage · 2026-12-20
 

@@ -19,7 +19,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun Tools(d: Doctor) {
-    var sheet by remember { mutableStateOf("") }
+    var sheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    Button({ sheet = "Display" }, Modifier.fillMaxWidth()) { Text(tr("Read display settings")) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
         FilledTonalButton({ sheet = "BLE" }, Modifier.weight(1f)) { Text(tr("Bluetooth services")) }
@@ -34,7 +35,8 @@ internal fun Tools(d: Doctor) {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"), R.drawable.tool_nearby, open) } }
     }
-    if (sheet == "BLE") BluetoothCheck { sheet = "" }
+    if (sheet == "Display") DisplayReader { sheet = "" }
+    else if (sheet == "BLE") BluetoothCheck { sheet = "" }
     else if (sheet == "Placement") Placement(d) { sheet = "" }
     else if (sheet == "Environment") Environment(d) { sheet = "" }
     else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
