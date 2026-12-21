@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 internal fun Tools(d: Doctor) {
     var sheet by remember { mutableStateOf("") }
     SignalPanel(d)
+    FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text("Nearby Wi-Fi") }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) { QuickTool("Network details", R.drawable.tool_network) { sheet = "Network" } }
         Box(Modifier.weight(1f)) { QuickTool("Hotspot", R.drawable.tool_hotspot) { d.tab = 5 } }
@@ -29,7 +30,8 @@ internal fun Tools(d: Doctor) {
         Box(Modifier.weight(1f)) { QuickTool("API test", R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices", R.drawable.tool_nearby, open) } }
     }
-    if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
+    if (sheet == "Environment") Environment(d.ssid) { sheet = "" }
+    else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
 }
 
 @Composable

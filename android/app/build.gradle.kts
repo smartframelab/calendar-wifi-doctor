@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartframelab.wifidoctor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0-dev"
+        versionCode = 5
+        versionName = "0.4.1-dev"
     }
     sourceSets["main"].assets.srcDir("../../shared")
     buildFeatures { compose = true }

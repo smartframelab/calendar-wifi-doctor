@@ -154,7 +154,15 @@ The optional Python 3 check compares a local website build with the model index,
 
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
-### Android 0.4.0 development preview
+### Android 0.4.1 development preview
+
+Open **Tools → Nearby Wi-Fi** and tap **Check nearby Wi-Fi** beside the display. Android requires precise location permission and Location services for this check. The app reads Wi-Fi results locally, without requesting coordinates. Closing the sheet clears its readings. Network names stay out of reports.
+
+The summary counts observations from named networks in the last minute. Expand your search by moving closer to the router and checking again. If the phone sees only 5 GHz under your Wi-Fi name, check whether your router offers 2.4 GHz for your display. A name can be shared by several access points. Android can limit refreshes, so check each reading’s age before drawing conclusions.
+
+**December 21, 2026 · Galaxy S23 Ultra** — A foreground check returned 2.4 GHz readings on channels 1, 6 and 11. The app matched the phone’s network name and displayed WPA2/WPA3 Personal. The results were marked stale after a minute.
+
+### Phone signal chart (Android 0.4.0)
 
 <img src="docs/screenshots/android-tools.webp" width="265" alt="Tools showing Android emulator signal at −50 dBm on channel 6">
 
@@ -174,7 +182,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | --- | --- | --- |
 | 0.1–0.3 | Public preview | Model lookup, phone requests, nearby AirPlay and Cast services, hotspot comparison, reports and appearance settings. |
 | 0.4.0 | Android development build | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
-| 0.4.1 | Planned | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
+| 0.4.1 | Android development build | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
 | 0.4.2 | Planned | Separate DNS, TCP connection, TLS handshake and HTTP timings for a selected service. Flag reused connections and skipped stages. |
 | 0.5 | Planned | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
 | 0.5.1 | Planned | Compare signal at two display locations and record delivery at each spot. |
