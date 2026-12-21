@@ -177,21 +177,12 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         service=""
         serviceJob=viewModelScope.launch {
             try {
-                val start=SystemClock.elapsedRealtime()
-                val result=withContext(Dispatchers.IO) {
-                    try {
-                        val c=route.openConnection(url) as HttpURLConnection
-                        try {
-                            c.instanceFollowRedirects=false
-                            c.connectTimeout=5000
-                            c.readTimeout=5000
-                            c.useCaches=false
-                            "HTTP "+c.responseCode+" · "+(c.contentType?.substringBefore(';') ?: "No content type")
-                        } finally { c.disconnect() }
-                    } catch(e: java.io.IOException) { ProbeResult.transportError(e) }
-                    catch(e:SecurityException) { "Access denied" }
+                val result = withContext(Dispatchers.IO) {
+                    try { traceService(route, url) }
+                    catch (_: IllegalArgumentException) { "Check the HTTPS address and port." }
+                    catch (_: SecurityException) { "Network access denied." }
                 }
-                if(manager.activeNetwork==route) service="GET "+url+"\n"+result+" · "+(SystemClock.elapsedRealtime()-start)+" ms"
+                if(manager.activeNetwork==route) service="GET $url\n$result"
             } finally { if(isActive) checkingService=false }
         }
     }
@@ -535,12 +526,14 @@ private fun openLink(context: Context, url: String) {
         val url=ProbeResult.serviceURL(address)
         TextField(address,{address=it; d.service=""},Modifier.fillMaxWidth(),singleLine=true,enabled=!d.checkingService,
             label={Text("HTTPS address")},placeholder={Text("https://example.com/health")})
+        TextButton({ address = CHECK; d.service = "" }, enabled = !d.checkingService) { Text("Use SmartFrameLab test URL") }
         if(!d.connected || d.portal) Text(d.guidance)
         Text("One GET request. Use a public health endpoint without credentials or query parameters.",style=MaterialTheme.typography.bodySmall)
         Button({d.testService(address)},enabled=url!=null && d.connected && !d.portal && !d.running && !d.checkingService) {
             Text(if(d.checkingService) "Checking…" else "Send GET")
         }
-        if(d.service.isNotEmpty()) CopyLine(d.service)
+        if (d.checkingService) TextButton({ d.cancelService() }) { Text("Cancel") }
+        if (d.service.isNotEmpty()) CopyLine(d.service)
     }
 }
 
@@ -765,7 +758,7 @@ private fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading("GitHub · Source & license")
-                Text("v0.4.1-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.4.2-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {

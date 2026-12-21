@@ -154,6 +154,12 @@ The optional Python 3 check compares a local website build with the model index,
 
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
+### Android 0.4.2 development preview
+
+In **Tools → API test**, select **Use SmartFrameLab test URL** or enter a public HTTPS health endpoint. Tap **Send GET**. Each check opens a fresh connection on the phone’s selected Wi-Fi route. DNS can come from Android’s cache. **Not measured** means the client saw no separate timing event, as can happen with a proxy. TCP includes proxy setup where applicable. TLS covers the secure handshake and HTTP runs from sending request headers through receiving response headers. Total time includes client overhead.
+
+A 404 means a server replied. Check the path before changing router settings. If a stage fails, later stages show **Skipped**. Tap **Cancel** to stop. The results describe this phone’s request and cannot confirm delivery to a calendar.
+
 ### Android 0.4.1 development preview
 
 Open **Tools → Nearby Wi-Fi** and tap **Check nearby Wi-Fi** beside the display. Android requires precise location permission and Location services for this check. The app reads Wi-Fi results locally, without requesting coordinates. Closing the sheet clears its readings. Network names stay out of reports.
@@ -183,7 +189,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.1–0.3 | Public preview | Model lookup, phone requests, nearby AirPlay and Cast services, hotspot comparison, reports and appearance settings. |
 | 0.4.0 | Android development build | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
 | 0.4.1 | Android development build | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
-| 0.4.2 | Planned | Separate DNS, TCP connection, TLS handshake and HTTP timings for a selected service. Flag reused connections and skipped stages. |
+| 0.4.2 | Android development build | DNS, TCP, TLS and HTTP timings for one HTTPS service, with skipped stages and failure guidance. |
 | 0.5 | Planned | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
 | 0.5.1 | Planned | Compare signal at two display locations and record delivery at each spot. |
 | 0.6 | Planned | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
