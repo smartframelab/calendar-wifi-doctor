@@ -160,6 +160,12 @@ The optional Python 3 check compares a local website build with the model index,
 
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
+### Android 0.5.1 development preview
+
+Open **Tools → Compare locations**. Hold your phone still beside the router, then repeat at the display with the phone in the same orientation. Each measurement takes six readings two seconds apart. Android may repeat cached values. At least four valid readings are required for a median. For example, −65 dBm at the display versus −45 dBm at the router means a 20 dB drop at the phone.
+
+Changing Wi-Fi routes or channels prevents a direct comparison. A mesh access point can still change on the same channel. For a delivery check, place the display at the measured spot and send a new photo or event. Otherwise leave delivery unchecked. A successful remeasurement resets delivery for that spot. The comparison stays in memory until cleared or the app process ends. It stays out of shared reports.
+
 ### Android 0.5.0 development preview
 
 Open **Tools → Nearby Wi-Fi → Compare a display**. Search by brand or model, select the exact variant, then tap **Check nearby Wi-Fi**. If you already chose a model in Devices, tap its name to try another. This temporary choice leaves your hotspot comparison intact.
@@ -205,7 +211,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.4.1 | Android development build | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
 | 0.4.2 | Android development build | DNS, TCP, TLS and HTTP timings for one HTTPS service, with skipped stages and failure guidance. |
 | 0.5 | Android development build | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
-| 0.5.1 | Planned | Compare signal at two display locations and record delivery at each spot. |
+| 0.5.1 | Android development build | Compare signal at two display locations and record delivery at each spot. |
 | 0.6 | Planned | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
 | 0.6.1 | Planned | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
 | 0.7 | Planned | Compare saved sessions and preview a redacted export. |

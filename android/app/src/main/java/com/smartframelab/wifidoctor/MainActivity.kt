@@ -78,6 +78,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val stages = data.getJSONArray("stages")
     val routers = data.getJSONArray("routers")
     val outcomes = data.getJSONArray("outcomes")
+    internal val spots = mutableStateMapOf<Int, Spot>()
     var index by mutableIntStateOf(-1)
     var router by mutableIntStateOf(0)
     val model get() = devices.optJSONObject(index)
@@ -654,7 +655,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
     }
 }
 
-@Composable private fun Choice(items:List<String>,index:Int,onPick:(Int)->Unit) {
+@Composable internal fun Choice(items:List<String>,index:Int,onPick:(Int)->Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton({ open=true }) { Text(items[index]); Icon(Icons.Default.ArrowDropDown,null) }
@@ -760,7 +761,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading(tr("GitHub · Source & license"))
-                Text("v0.5.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.5.1-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {
