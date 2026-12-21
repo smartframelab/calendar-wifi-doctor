@@ -16,7 +16,7 @@ internal data class Attempt(val ms: Int?, val failure: Failure? = null, val code
 internal object ProbeResult {
     const val count = 6
     fun reportLine(stage:String, delivery:String, phone:String?):String =
-        stage+"\nPhone · "+(phone ?: "No step check")+"\nDisplay · "+delivery
+        stage+"\n" + tr("Phone") + " · "+(phone ?: tr("No step check"))+"\n" + tr("Display") + " · "+delivery
 
 
     fun serviceURL(input:String) = runCatching {
@@ -26,11 +26,11 @@ internal object ProbeResult {
     }.getOrNull()
 
     fun transportError(error:Exception) = when(error) {
-        is java.net.UnknownHostException -> "DNS failed"
-        is javax.net.ssl.SSLException -> "TLS failed"
-        is SocketTimeoutException -> "Timed out"
-        is java.net.ConnectException -> "Connection refused"
-        else -> "Connection failed"
+        is java.net.UnknownHostException -> tr("DNS failed")
+        is javax.net.ssl.SSLException -> tr("TLS failed")
+        is SocketTimeoutException -> tr("Timed out")
+        is java.net.ConnectException -> tr("Connection refused")
+        else -> tr("Connection failed")
     }
 
     fun measure(open: () -> HttpURLConnection): Attempt {
@@ -60,23 +60,23 @@ internal object ProbeResult {
 
     fun summary(attempts: List<Attempt>): String = buildList {
         val times = attempts.mapNotNull { it.ms }
-        add("${times.size} of ${attempts.size} verified")
-        median(times)?.let { add("$it ms median") }
+        add(if (Languages.english) "${times.size} of ${attempts.size} verified" else tr("Verified replies") + " · " + times.size + "/" + attempts.size)
+        median(times)?.let { add(if (Languages.english) "$it ms median" else tr("Median response") + " · $it ms") }
         for (failure in Failure.entries) {
             val total = attempts.count { it.failure == failure }
-            val label = if (total == 1 && failure == Failure.SITE) "HTTP error" else failure.label
+            val label = if (total == 1 && failure == Failure.SITE) tr("HTTP error") else tr(failure.label)
             if (total > 0) add("$total $label")
         }
     }.joinToString(" · ")
 
     fun guidance(attempts: List<Attempt>): String = when {
-        attempts.isEmpty() -> "Check how quickly this phone reaches SmartFrameLab over Wi-Fi."
-        attempts.any { it.failure == Failure.UNEXPECTED } -> "Open a browser to check for a Wi-Fi sign-in page, then retry."
-        attempts.any { it.failure == Failure.SITE } -> "The check returned an HTTP error. Try again later."
-        attempts.all { it.failure == Failure.TIMEOUT } -> "The check timed out. Try another website on this phone."
-        attempts.none { it.ms != null } -> "Try another website. SmartFrameLab may be unreachable."
-        attempts.any { it.failure != null } -> "Only verified replies count toward the median. Retry in the same spot."
-        else -> "All six requests reached SmartFrameLab from this phone."
+        attempts.isEmpty() -> tr("Check how quickly this phone reaches SmartFrameLab over Wi-Fi.")
+        attempts.any { it.failure == Failure.UNEXPECTED } -> tr("Open a browser to check for a Wi-Fi sign-in page, then retry.")
+        attempts.any { it.failure == Failure.SITE } -> tr("The check returned an HTTP error. Try again later.")
+        attempts.all { it.failure == Failure.TIMEOUT } -> tr("The check timed out. Try another website on this phone.")
+        attempts.none { it.ms != null } -> tr("Try another website. SmartFrameLab may be unreachable.")
+        attempts.any { it.failure != null } -> tr("Only verified replies count toward the median. Retry in the same spot.")
+        else -> tr("All six requests reached SmartFrameLab from this phone.")
     }
 
     fun accepts(status: Int, stream: InputStream): Boolean {

@@ -40,21 +40,21 @@ internal class PhaseClock(private val now: () -> Long = System::nanoTime) {
     fun report(status: String, failed: Boolean = false): String {
         val problem = active.takeIf { failed }
         return buildString {
-            appendLine("$status · ${duration(origin)} total")
+            appendLine(if (Languages.english) "$status · ${duration(origin)} total" else "$status · " + tr("Total") + " " + duration(origin))
             for (phase in Phase.entries) {
                 val value = when (phase) {
-                    problem -> "Failed after ${duration(since)}"
-                    else -> results[phase] ?: if (problem != null && phase > problem) "Skipped" else "Not measured"
+                    problem -> tr("Failed after") + " " + duration(since)
+                    else -> results[phase] ?: if (problem != null && phase > problem) tr("Skipped") else tr("Not measured")
                 }
                 appendLine("$phase · $value")
             }
-            if (proxy) appendLine("Proxy route · TCP includes the proxy connection.")
+            if (proxy) appendLine(tr("Proxy route · TCP includes the proxy connection."))
             append(when (problem) {
-                Phase.DNS -> "Check the hostname and the phone’s DNS settings."
-                Phase.TCP -> "Check whether the service accepts connections on this network."
-                Phase.TLS -> "Check the phone’s clock and the site’s certificate."
-                Phase.HTTP -> "The secure connection opened. No complete response headers arrived."
-                null -> if (failed) "Check the address and retry." else "HTTP measures the wait through response headers."
+                Phase.DNS -> tr("Check the hostname and the phone’s DNS settings.")
+                Phase.TCP -> tr("Check whether the service accepts connections on this network.")
+                Phase.TLS -> tr("Check the phone’s clock and the site’s certificate.")
+                Phase.HTTP -> tr("The secure connection opened. No complete response headers arrived.")
+                null -> if (failed) tr("Check the address and retry.") else tr("HTTP measures the wait through response headers.")
             })
         }
     }
@@ -95,11 +95,11 @@ internal suspend fun traceService(route: Network, url: URL): String {
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                continuation.resume(clock.report(if (call.isCanceled()) "Interrupted or timed out" else ProbeResult.transportError(e), true))
+                continuation.resume(clock.report(if (call.isCanceled()) tr("Interrupted or timed out") else ProbeResult.transportError(e), true))
             }
             override fun onResponse(call: Call, response: Response) {
                 val summary = response.use {
-                    val type = it.header("Content-Type")?.substringBefore(';') ?: "No content type"
+                    val type = it.header("Content-Type")?.substringBefore(';') ?: tr("No content type")
                     clock.report("HTTP ${it.code} · $type")
                 }
                 continuation.resume(summary)

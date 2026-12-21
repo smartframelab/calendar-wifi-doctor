@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const catalog = JSON.parse(readFileSync(new URL('../shared/catalog.json', import.meta.url)));
 const { devices, stages, outcomes, routers, results } = catalog;
@@ -31,3 +31,20 @@ for (const item of routers) {
 assert.deepEqual(Object.keys(catalog).sort(), ['checked','devices','outcomes','results','routers','stages','version']);
 assert.doesNotMatch(JSON.stringify(catalog), /https?:/i);
 console.log(devices.length, 'devices,', routers.length-1, 'router/provider profiles plus fallback, 64 outcomes OK');
+
+// English is the source language. Every other language must cover both native apps.
+const translations = JSON.parse(readFileSync(new URL('../shared/translations.json', import.meta.url)));
+assert.deepEqual(Object.keys(translations).sort(), ['de', 'es', 'tr', 'zh']);
+const required = new Set([...outcomes, ...Object.values(results), ...stages.flatMap(s => [s.name, s.tip])]);
+for (const path of ['../android/app/src/main/java/com/smartframelab/wifidoctor/', '../ios/WifiDoctor/']) {
+  const dir = new URL(path, import.meta.url);
+  for (const file of readdirSync(dir).filter(f => /\.(kt|swift)$/.test(f))) {
+    const source = readFileSync(new URL(file, dir), 'utf8');
+    for (const [, key] of source.matchAll(/\btr\("([^"]+)"\)/g)) required.add(key);
+  }
+}
+for (const [code, table] of Object.entries(translations)) {
+  assert.deepEqual(Object.keys(table).sort(), Object.keys(translations.zh).sort());
+  for (const key of required) assert.ok(table[key]?.trim(), code + ' missing ' + key);
+}
+console.log(required.size + ' native UI and catalog strings checked across five languages');

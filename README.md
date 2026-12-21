@@ -24,6 +24,12 @@ Choose the APK under **Assets**. A SHA-256 checksum is included for verification
 
 In **Devices**, tap or slide along the alphabetical index to jump to a brand. Search and radio filters narrow the index. Use the top-right theme menu in **Settings** for System, Light or Dark.
 
+## Language
+
+Both native apps follow the device language on first launch. In **Settings → Language**, choose English, Español, 简体中文, Deutsch or Türkçe. The choice stays on this device after restarting. Select **Follow device** to use the system language again. Unsupported languages fall back to English.
+
+Interface labels, guidance and new reports use the selected language. Saved summaries keep their original text. Model names, network names, licenses and linked website content retain their original wording. System permission prompts follow the operating system.
+
 ## Try a home and hotspot comparison
 
 1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
@@ -203,7 +209,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.6 | Planned | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
 | 0.6.1 | Planned | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
 | 0.7 | Planned | Compare saved sessions and preview a redacted export. |
-| 0.8 | Planned | Localize the interface and check TalkBack, VoiceOver, large text, contrast and reduced motion. |
+| 0.8 | Five languages in development builds | Check TalkBack, VoiceOver, large text, contrast and reduced motion. |
 | 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 

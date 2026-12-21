@@ -1,15 +1,35 @@
 import Network
 import SwiftUI
 
+enum Languages {
+  static let options = ["auto", "en", "es", "zh", "de", "tr"]
+  static let names = ["en": "English", "es": "Español", "zh": "简体中文", "de": "Deutsch", "tr": "Türkçe"]
+  static let catalog: [String: [String: String]] = {
+    guard let url = Bundle.main.url(forResource: "translations", withExtension: "json"),
+      let bytes = try? Data(contentsOf: url) else { return [:] }
+    return (try? JSONDecoder().decode([String: [String: String]].self, from: bytes)) ?? [:]
+  }()
+  static func resolve(_ choice: String) -> String {
+    let code = choice == "auto" ? String((Locale.preferredLanguages.first ?? "en").prefix(2)) : choice
+    return names[code] == nil ? "en" : code
+  }
+}
+
+func tr(_ key: String) -> String {
+  let language = Languages.resolve(UserDefaults.standard.string(forKey: "language") ?? "auto")
+  return Languages.catalog[language]?[key] ?? key
+}
+
+
 struct Catalog: Decodable {
   struct Device: Decodable {
     let name, band: String
     var bands: String {
       switch band {
-      case "single": "2.4 GHz only"
-      case "listed24": "2.4 GHz listed · 5 GHz unclear"
-      case "dual": "2.4 and 5 GHz"
-      default: "Check model variant"
+      case "single": tr("2.4 GHz only")
+      case "listed24": tr("2.4 GHz listed · 5 GHz unclear")
+      case "dual": tr("2.4 and 5 GHz")
+      default: tr("Check model variant")
       }
     }
   }
@@ -51,7 +71,7 @@ enum Attempt: Equatable {
 
 enum ProbeResult {
   static func reportLine(_ stage: String, _ delivery: String, _ phone: String?) -> String {
-    stage + "\nPhone · " + (phone ?? "No step check") + "\nDisplay · " + delivery
+    stage + "\n" + tr("Phone") + " · " + (phone ?? tr("No step check")) + "\n" + tr("Display") + " · " + delivery
   }
 
   static let endpoint = URL(string: "https://smartframelab.com/wifi-check.txt")!
@@ -78,9 +98,9 @@ enum ProbeResult {
       let (_, response) = try await session.bytes(from: url, delegate: ProbeDelegate())
       result =
         "HTTP " + String((response as? HTTPURLResponse)?.statusCode ?? 0) + " · "
-        + (response.mimeType ?? "No content type")
-    } catch let error as URLError { result = ConnectionDetails.failure(error) } catch {
-      result = "Connection failed"
+        + (response.mimeType ?? tr("No content type"))
+    } catch let error as URLError { result = tr(ConnectionDetails.failure(error)) } catch {
+      result = tr("Connection failed")
     }
     return "GET " + url.absoluteString + "\n" + result + " · "
       + String(Int((ProcessInfo.processInfo.systemUptime - start) * 1000)) + " ms"
@@ -88,15 +108,16 @@ enum ProbeResult {
   static let count = 6
   static func summary(_ attempts: [Attempt]) -> String {
     let times = attempts.compactMap(\.milliseconds)
-    var parts = ["\(times.count) of \(attempts.count) verified"]
-    if let ms = median(times) { parts.append("\(ms) ms median") }
+    let english = tr("Verified replies") == "Verified replies"
+    var parts = [english ? "\(times.count) of \(attempts.count) verified" : tr("Verified replies") + " · \(times.count)/\(attempts.count)"]
+    if let ms = median(times) { parts.append(english ? "\(ms) ms median" : tr("Median response") + " · \(ms) ms") }
     for (failure, label) in [
-      (Attempt.timeout, "timed out"), (.unexpected, "unexpected"), (.siteError, "HTTP errors"),
-      (.unavailable, "unreachable"),
+      (Attempt.timeout, tr("timed out")), (.unexpected, tr("unexpected")), (.siteError, tr("HTTP errors")),
+      (.unavailable, tr("unreachable")),
     ] {
       let total = attempts.filter { $0 == failure }.count
       if total > 0 {
-        let unit = failure == .siteError && total == 1 ? "HTTP error" : label
+        let unit = failure == .siteError && total == 1 ? tr("HTTP error") : label
         parts.append("\(total) \(unit)")
       }
     }
@@ -104,21 +125,21 @@ enum ProbeResult {
   }
 
   static func guidance(_ attempts: [Attempt]) -> String? {
-    if attempts.isEmpty { return "Check how quickly this device reaches SmartFrameLab over Wi-Fi." }
+    if attempts.isEmpty { return tr("Check how quickly this device reaches SmartFrameLab over Wi-Fi.") }
     if attempts.contains(.unexpected) {
-      return "Open a browser to check for a Wi-Fi sign-in page, then retry."
+      return tr("Open a browser to check for a Wi-Fi sign-in page, then retry.")
     }
     if attempts.contains(.siteError) {
-      return "The check returned an HTTP error. Try again later."
+      return tr("The check returned an HTTP error. Try again later.")
     }
     if attempts.allSatisfy({ $0 == .timeout }) {
-      return "The check timed out. Try another website on this device."
+      return tr("The check timed out. Try another website on this device.")
     }
     if attempts.allSatisfy({ $0.milliseconds == nil }) {
-      return "Try another website. SmartFrameLab may be unreachable."
+      return tr("Try another website. SmartFrameLab may be unreachable.")
     }
     if attempts.contains(where: { $0.milliseconds == nil }) {
-      return "Only verified replies count toward the median. Retry in the same spot."
+      return tr("Only verified replies count toward the median. Retry in the same spot.")
     }
     return nil
   }
@@ -151,7 +172,7 @@ struct ConnectionDetails: Sendable {
     return Int((end.timeIntervalSince(start) * 1000).rounded())
   }
 
-  var result: String { status.map { "HTTP \($0)" } ?? reason ?? "No response" }
+  var result: String { status.map { "HTTP \($0)" } ?? reason.map(tr) ?? tr("No response") }
 
   static func failure(_ error: URLError) -> String {
     switch error.code {
@@ -215,30 +236,36 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
     snapshots.removeAll()
   }
   @Published var running = false
-  @Published var message = "Connect to Wi-Fi to begin."
+  var message: String {
+    if messageKey.hasPrefix("Check endpoint ·") {
+      return tr("Check endpoint") + String(messageKey.dropFirst("Check endpoint".count))
+    }
+    return tr(messageKey)
+  }
+  @Published private var messageKey = "Connect to Wi-Fi to begin."
   private let monitor = NWPathMonitor()
   private var task: Task<Void, Never>?
   var wifi: Bool { path?.status == .satisfied && path?.usesInterfaceType(.wifi) == true }
   var median: Int? { ProbeResult.median(samples) }
   var summary: String {
-    if running { return "\(attempts.count) of \(ProbeResult.count) complete" }
-    return attempts.isEmpty ? "No phone check recorded" : ProbeResult.summary(attempts)
+    if running { return tr("Completed") + " · \(attempts.count)/\(ProbeResult.count)" }
+    return attempts.isEmpty ? tr("No phone check recorded") : ProbeResult.summary(attempts)
   }
   var hint: String? {
     guard wifi && !running else { return nil }
     if let code = statusCode, code >= 400 {
       if code == 404 || code == 410 {
         return
-          "The server answered, but the check file is missing. No router change is needed for this error."
+          tr("The server answered, but the check file is missing. No router change is needed for this error.")
       }
       return
-        "An HTTP response came back. This error alone cannot tell you if the display is offline."
+        tr("An HTTP response came back. This error alone cannot tell you if the display is offline.")
     }
     if !details.isEmpty && details.allSatisfy({ $0.reason == "DNS failure" }) {
-      return "This device could not resolve smartframelab.com. Check whether another site opens."
+      return tr("This device could not resolve smartframelab.com. Check whether another site opens.")
     }
     if !details.isEmpty && details.allSatisfy({ $0.reason == "TLS failure" }) {
-      return "The secure connection failed. Check the device clock and any network sign-in prompt."
+      return tr("The secure connection failed. Check the device clock and any network sign-in prompt.")
     }
     return ProbeResult.guidance(attempts)
   }
@@ -250,12 +277,12 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
         self.path = newPath
         if !self.wifi {
           self.stop()
-          self.message = "Connect to Wi-Fi to begin."
+          self.messageKey = "Connect to Wi-Fi to begin."
         } else if changed && (self.running || !self.attempts.isEmpty) {
           self.stop()
-          self.message = "Network changed. Check again."
+          self.messageKey = "Network changed. Check again."
         } else if self.samples.isEmpty && !self.running {
-          self.message = "Ready to check"
+          self.messageKey = "Ready to check"
         }
       }
     }
@@ -267,7 +294,7 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
     details = []
     attempts = []
     running = false
-    message = "Check stopped"
+    messageKey = "Check stopped"
   }
   func start(step: Int? = nil) {
     if hosting && step == 1 { return }
@@ -276,7 +303,7 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
     details = []
     attempts = []
     running = true
-    message = "Checking Wi-Fi…"
+    messageKey = "Checking Wi-Fi…"
     task = Task {
       let config = URLSessionConfiguration.ephemeral
       config.allowsCellularAccess = false
@@ -312,13 +339,13 @@ private final class ProbeDelegate: NSObject, URLSessionTaskDelegate, @unchecked 
       }
       testingStep = nil
       if let code = statusCode, code >= 400 {
-        message = "Check endpoint · HTTP \(code)"
+        messageKey = "Check endpoint" + " · HTTP \(code)"
       } else if median == nil {
-        message = "No verified replies"
+        messageKey = "No verified replies"
       } else if samples.contains(nil) {
-        message = "Some requests failed"
+        messageKey = "Some requests failed"
       } else {
-        message = "Median response"
+        messageKey = "Median response"
       }
     }
   }
@@ -333,14 +360,14 @@ enum NearbyOutcome: Equatable {
   }
   var title: String {
     switch self {
-    case .ready: "Find a display on Wi-Fi"
-    case .searching: "Listening for displays"
-    case .stopped: "Search stopped"
-    case .changed: "Connection changed"
-    case .restricted: "Local Network access blocked"
-    case .limited: "Search incomplete"
-    case .empty: "No services found"
-    case .found: "Search complete"
+    case .ready: tr("Find a display on Wi-Fi")
+    case .searching: tr("Listening for displays")
+    case .stopped: tr("Search stopped")
+    case .changed: tr("Connection changed")
+    case .restricted: tr("Local Network access blocked")
+    case .limited: tr("Search incomplete")
+    case .empty: tr("No services found")
+    case .found: tr("Search complete")
     }
   }
 }

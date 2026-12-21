@@ -126,7 +126,7 @@ internal class Nearby(private val context: Context) {
 
 @Composable internal fun NearbyLink(d:Doctor, trigger: (@Composable (() -> Unit) -> Unit)? = null) {
     var visible by remember { mutableStateOf(false) }
-    if(trigger==null) TextButton({visible=true}) { Text("Nearby Devices") }
+    if(trigger==null) TextButton({visible=true}) { Text(tr("Nearby Devices")) }
     else trigger {visible=true}
     if(!visible) return
     val nearby=d.nearby
@@ -136,45 +136,45 @@ internal class Nearby(private val context: Context) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=24.dp).widthIn(max=560.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Nearby Devices",Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
-                    TextButton({visible=false}) { Text("Done") }
+                    Text(tr("Nearby Devices"),Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
+                    TextButton({visible=false}) { Text(tr("Done")) }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=18.dp),
                     verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     val ready=d.connected && !d.portal
                     Text(d.status,color=MaterialTheme.colorScheme.primary)
-                    Text(nearby.state.title,Modifier.semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.headlineMedium)
+                    Text(tr(nearby.state.title),Modifier.semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.headlineMedium)
                     Text(when {
-                        d.portal -> "Sign in to Wi-Fi before searching."
-                        !ready -> "Connect to the same Wi-Fi as your display."
-                        else -> "Listen for AirPlay and Google Cast for 15 seconds. One screen can advertise both services."
+                        d.portal -> tr("Sign in to Wi-Fi before searching.")
+                        !ready -> tr("Connect to the same Wi-Fi as your display.")
+                        else -> tr("Listen for AirPlay and Google Cast for 15 seconds. One screen can advertise both services.")
                     })
                     if(nearby.running) {
                         LinearProgressIndicator(progress={1f-nearby.seconds/15f},modifier=Modifier.fillMaxWidth())
-                        Text("${nearby.seconds}s remaining")
+                        Text(tr("Seconds left") + " · " + nearby.seconds)
                     }
                     Button({ if(nearby.running) nearby.stop() else d.startDiscovery() },
                         Modifier.fillMaxWidth().heightIn(min=52.dp),enabled=ready || nearby.running) {
                         Text(when(nearby.state){
-                            SearchState.READY -> "Start search"
-                            SearchState.SEARCHING -> "Stop search"
-                            else -> "Search again"
+                            SearchState.READY -> tr("Start search")
+                            SearchState.SEARCHING -> tr("Stop search")
+                            else -> tr("Search again")
                         })
                     }
-                    if(!ready) TextButton({ context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }){ Text("Open Wi-Fi settings") }
+                    if(!ready) TextButton({ context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }){ Text(tr("Open Wi-Fi settings")) }
                     if(nearby.state==SearchState.BLOCKED || nearby.state==SearchState.LIMITED) {
-                        TextButton({context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text("Check app permissions") }
+                        TextButton({context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text(tr("Check app permissions")) }
                     }
-                    Text("Services · ${nearby.count}",style=MaterialTheme.typography.titleMedium)
+                    Text(tr("Services") + " · ${nearby.count}",style=MaterialTheme.typography.titleMedium)
                     nearby.labels.forEach { label ->
-                        Text(label+" · "+(nearby.status[label] ?: "Ready"))
+                        Text(label+" · "+tr(nearby.status[label] ?: "Ready"))
                         nearby.services[label].orEmpty().sorted().forEach { name -> Text(name,Modifier.padding(start=16.dp)) }
                     }
-                    Text(d.model?.getString("name") ?: "Check your display",style=MaterialTheme.typography.titleMedium)
-                    Text(if(nearby.count>0) "A service name alone cannot identify your model. Send a new photo or event and check that it arrives."
-                        else "Many frames never advertise either service. Guest Wi-Fi can hide devices. Try sending a new photo or event before assuming your screen is offline.")
-                    TextButton({visible=false;d.tab=2}){Text("Compare with a hotspot")}
-                    Text("Names stay here until you close this screen. They are excluded from reports.",style=MaterialTheme.typography.bodySmall)
+                    Text(d.model?.getString("name") ?: tr("Check your display"),style=MaterialTheme.typography.titleMedium)
+                    Text(if(nearby.count>0) tr("A service name alone cannot identify your model. Send a new photo or event and check that it arrives.")
+                        else tr("Many frames never advertise either service. Guest Wi-Fi can hide devices. Try sending a new photo or event before assuming your screen is offline."))
+                    TextButton({visible=false;d.tab=5}){Text(tr("Compare with a hotspot"))}
+                    Text(tr("Names stay here until you close this screen. They are excluded from reports."),style=MaterialTheme.typography.bodySmall)
                 }
             }
         }

@@ -22,12 +22,12 @@ internal fun ModelPicker(devices: JSONArray, close: () -> Unit, pick: (JSONObjec
     Dialog(onDismissRequest = close) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.fillMaxWidth().padding(16.dp).imePadding()) {
-                Text("Compare a display", style = MaterialTheme.typography.titleLarge)
+                Text(tr("Compare a display"), style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    singleLine = true, label = { Text("Brand or model") })
+                    singleLine = true, label = { Text(tr("Brand or model")) })
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).weight(1f, fill = false)) {
                     val filtered = models.filter { model -> words.all { model.getString("name").contains(it, true) } }
-                    if (filtered.isEmpty()) item { Text("No match. Try the brand name.") }
+                    if (filtered.isEmpty()) item { Text(tr("No match. Try the brand name.")) }
                     items(filtered) { model ->
                         ListItem(headlineContent = { Text(model.getString("name")) },
                             supportingContent = { Text(model.bands()) },
@@ -35,8 +35,8 @@ internal fun ModelPicker(devices: JSONArray, close: () -> Unit, pick: (JSONObjec
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton({ pick(null) }) { Text("Clear model") }
-                    TextButton(close) { Text("Cancel") }
+                    TextButton({ pick(null) }) { Text(tr("Clear model")) }
+                    TextButton(close) { Text(tr("Cancel")) }
                 }
             }
         }

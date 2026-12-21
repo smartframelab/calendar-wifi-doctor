@@ -34,7 +34,7 @@ internal data class Observation(val name: String, val radio: Radio, val seen: Lo
 
 internal fun List<Observation>.bandCounts(now: Long) =
     this.filter { it.recent(now) }
-        .groupingBy { it.radio.band.ifEmpty { "Other" } }.eachCount().toSortedMap()
+        .groupingBy { it.radio.band.ifEmpty { tr("Other") } }.eachCount().toSortedMap()
 
 internal fun securityLabel(flags: String) = when {
     "SAE" in flags && "PSK" in flags -> "WPA2/WPA3 Personal"
@@ -72,7 +72,7 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
     var model by remember { mutableStateOf(d.model) }
     var choosing by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val wifi = remember { context.applicationContext.getSystemService(WifiManager::class.java) } ?: run { TextButton(close) { Text("Wi-Fi unavailable · Close") }; return }
+    val wifi = remember { context.applicationContext.getSystemService(WifiManager::class.java) } ?: run { TextButton(close) { Text(tr("Wi-Fi unavailable · Close")) }; return }
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     var rows by remember { mutableStateOf(emptyList<Observation>()) }
     var message by remember { mutableStateOf("") }
@@ -107,13 +107,13 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
                             if (results.any { it.seen in start..now } || now - start >= 12000) {
                                 rows = results
                                 message = if (results.any { it.seen in start..now }) "New readings received."
-                                    else "No new readings yet. Showing available Android results."
+                                    else tr("No new readings yet. Showing available Android results.")
                                 pending = null
                             }
                         } catch (_: SecurityException) {
                             pending = null
                             rows = emptyList()
-                            message = "Android blocked access. Check Wi-Fi and location permissions."
+                            message = tr("Android blocked access. Check Wi-Fi and location permissions.")
                         }
                     }
                     delay(1000)
@@ -127,11 +127,11 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
     }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(true)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Nearby Wi-Fi", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            TextButton(close) { Text("Done") }
+            Text(tr("Nearby Wi-Fi"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(close) { Text(tr("Done")) }
         }
         FilledTonalButton({ choosing = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text(model?.let { it.getString("name") + " · " + it.bands() } ?: "Compare a display")
+            Text(model?.let { it.getString("name") + " · " + it.bands() } ?: tr("Compare a display"))
         }
         if (choosing) ModelPicker(d.devices, { choosing = false }) {
             model = it
@@ -141,54 +141,54 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Text(if (model == null) "Android requires precise location for Wi-Fi scans. Names stay on this screen."
-                    else "This phone checks visible bands. A match cannot confirm sign-in or activation. Names stay here.",
+                Text(if (model == null) tr("Android requires precise location for Wi-Fi scans. Names stay on this screen.")
+                    else tr("This phone checks visible bands. A match cannot confirm sign-in or activation. Names stay here."),
                     style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 when {
-                    !enabled -> Text("Enable Wi-Fi on this phone to check nearby networks.")
-                    !location -> Text("Turn on Location in Android settings to see nearby networks.")
+                    !enabled -> Text(tr("Enable Wi-Fi on this phone to check nearby networks."))
+                    !location -> Text(tr("Turn on Location in Android settings to see nearby networks."))
                     !access -> {
-                        Button({ permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION)) }) { Text("Allow precise location") }
+                        Button({ permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION)) }) { Text(tr("Allow precise location")) }
                         if (requested) TextButton({
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-                        }) { Text("Open app settings") }
+                        }) { Text(tr("Open app settings")) }
                     }
                     else -> Button({
                         try {
                             val start = SystemClock.elapsedRealtime()
                             if (wifi.startScan()) {
                                 pending = start
-                                message = "Waiting for Android…"
+                                message = tr("Waiting for Android…")
                             } else {
                                 rows = wifi.observations()
-                                message = "Android declined a fresh scan. Results may be cached. Try again later."
+                                message = tr("Android declined a fresh scan. Results may be cached. Try again later.")
                             }
                         } catch (_: SecurityException) {
                             rows = emptyList()
-                            message = "Scan blocked. Check Wi-Fi and precise location access."
+                            message = tr("Scan blocked. Check Wi-Fi and precise location access.")
                         }
                     }, Modifier.fillMaxWidth(), enabled = pending == null) {
-                        Text(if (pending != null) "Checking…" else if (rows.isEmpty()) "Check nearby Wi-Fi" else "Check again")
+                        Text(if (pending != null) tr("Checking…") else if (rows.isEmpty()) tr("Check nearby Wi-Fi") else tr("Check again"))
                     }
                 }
                 if (message.isNotEmpty()) {
                     val recentBands = groups.flatMap { it.value }.bandCounts(now)
                     if (message != "New readings received.") Text(message, style = MaterialTheme.typography.bodyMedium)
                     if (pending == null && groups.isNotEmpty()) {
-                        Text(if (recentBands.isEmpty()) "No recent readings. Check again to refresh."
-                            else "Last 60 s · " + recentBands.entries.joinToString("   ") { "${it.key} × ${it.value}" },
+                        Text(if (recentBands.isEmpty()) tr("No recent readings. Check again to refresh.")
+                            else tr("Last 60 s ·") + " " + recentBands.entries.joinToString("   ") { "${it.key} × ${it.value}" },
                             style = MaterialTheme.typography.titleSmall)
                     }
-                    if (pending == null && groups.isEmpty()) Text("No named networks returned. Move closer and retry.")
+                    if (pending == null && groups.isEmpty()) Text(tr("No named networks returned. Move closer and retry."))
                 }
-                if (groups.isNotEmpty()) Text("Same names are grouped. A missing band may still be available. Readings a minute old or more are marked stale.",
+                if (groups.isNotEmpty()) Text(tr("Same names are grouped. A missing band may still be available. Readings a minute old or more are marked stale."),
                     style = MaterialTheme.typography.bodySmall)
             }
             items(groups, key = { it.key }) { (name, points) ->
                 Panel {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (name == current) Text("Matches your Wi-Fi name", color = MaterialTheme.colorScheme.primary)
+                    if (name == current) Text(tr("Matches your Wi-Fi name"), color = MaterialTheme.colorScheme.primary)
                     val recent = points.filter { it.recent(now) }
                     val selected = model
                     if (selected != null) {
@@ -196,13 +196,13 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
                         Text(fit.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(fit.advice, style = MaterialTheme.typography.bodyMedium)
                     } else if (recent.isNotEmpty() && recent.none { it.radio.band == "2.4 GHz" })
-                        Text("2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.")
+                        Text(tr("2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings."))
                     points.sortedBy { it.radio.mhz }.forEach { point ->
                         val r = point.radio
                         Column {
                             Text(listOf(r.band, r.summary).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.Medium)
-                            val age = point.age(now)?.let { if (it >= 60) "Stale · ${it/60} min ago" else "$it s ago" } ?: "Age unknown"
-                            Text("${r.security} · $age", style = MaterialTheme.typography.bodySmall)
+                            val age = point.age(now)?.let { if (it >= 60) tr("Stale") + " · " + (it/60) + " " + tr("Minutes ago") else "$it " + tr("Seconds ago") } ?: tr("Age unknown")
+                            Text(tr(r.security.orEmpty()) + " · $age", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

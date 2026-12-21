@@ -21,14 +21,14 @@ import kotlinx.coroutines.delay
 internal fun Tools(d: Doctor) {
     var sheet by remember { mutableStateOf("") }
     SignalPanel(d)
-    FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text("Nearby Wi-Fi") }
+    FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text(tr("Nearby Wi-Fi")) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { QuickTool("Network details", R.drawable.tool_network) { sheet = "Network" } }
-        Box(Modifier.weight(1f)) { QuickTool("Hotspot", R.drawable.tool_hotspot) { d.tab = 5 } }
+        Box(Modifier.weight(1f)) { QuickTool(tr("Network details"), R.drawable.tool_network) { sheet = "Network" } }
+        Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"), R.drawable.tool_hotspot) { d.tab = 5 } }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { QuickTool("API test", R.drawable.tool_api) { sheet = "Service" } }
-        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices", R.drawable.tool_nearby, open) } }
+        Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
+        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"), R.drawable.tool_nearby, open) } }
     }
     if (sheet == "Environment") Environment(d) { sheet = "" }
     else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
@@ -54,11 +54,11 @@ private fun SignalPanel(d: Doctor) {
 
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Phone signal", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (d.connected) TextButton({ paused = !paused }) { Text(if (paused) "Restart" else "Pause") }
+            Text(tr("Phone signal"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (d.connected) TextButton({ paused = !paused }) { Text(if (paused) tr("Restart") else tr("Pause")) }
         }
         if (!d.connected) {
-            Text("Connect this phone to Wi-Fi to see signal readings. Hosting a hotspot? Record delivery in Hotspot below.")
+            Text(tr("Connect this phone to Wi-Fi to see signal readings. Hosting a hotspot? Record delivery in Hotspot below."))
             return@Panel
         }
         val values = history.mapNotNull { it.dbm }
@@ -86,17 +86,17 @@ private fun SignalPanel(d: Doctor) {
                     previous = point
                 }
             }
-            Text("60 s window   ·   Low ${values.min()}   ·   High ${values.max()} dBm", style = MaterialTheme.typography.bodySmall)
-        } else Text("Waiting for a signal reading from Android.")
-        if (paused) Text("Chart paused. Restart clears the trace.")
+            Text(tr("Last 60 s ·") + " " + tr("Low") + " ${values.min()} · " + tr("High") + " ${values.max()} dBm", style = MaterialTheme.typography.bodySmall)
+        } else Text(tr("Waiting for a signal reading from Android."))
+        if (paused) Text(tr("Chart paused. Restart clears the trace."))
         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
-        listOf("Wi-Fi standard" to r.standard, "Security" to r.security).forEach { (label, value) ->
+        listOf(tr("Wi-Fi standard") to r.standard, tr("Security") to r.security).forEach { (label, value) ->
             Row {
                 Text(label, Modifier.weight(1f))
-                Text(value ?: "Unavailable", fontWeight = FontWeight.Medium)
+                Text(value?.let(::tr) ?: tr("Unavailable"), fontWeight = FontWeight.Medium)
             }
         }
-        Text("Stand beside the display. A less negative reading means a stronger signal at this phone.",
+        Text(tr("Stand beside the display. A less negative reading means a stronger signal at this phone."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

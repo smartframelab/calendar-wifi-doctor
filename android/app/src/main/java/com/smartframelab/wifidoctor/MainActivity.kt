@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private val state by viewModels<Doctor>()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Languages.load(this)
         enableEdgeToEdge()
         setContent { App(state) }
     }
@@ -99,7 +100,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         answers=listOf(0,0,0)
         snapshots.clear()
     }
-    val advice get() = if(hosting && answers[1]==0) "Send a photo over the hotspot. Record whether it arrives on the display." else data.getJSONObject("results").getString(answers.joinToString(""))
+    val advice get() = if(hosting && answers[1]==0) tr("Send a photo over the hotspot. Record whether it arrives on the display.") else tr(data.getJSONObject("results").getString(answers.joinToString("")))
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
     internal val nearby = Nearby(app)
@@ -117,24 +118,24 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val samples get() = attempts.map { it.ms }
     val median: Int? get() = ProbeResult.median(samples)
     val summary get() = when {
-        running -> "${attempts.size} of ${ProbeResult.count} complete"
-        attempts.isEmpty() -> "No phone check recorded"
+        running -> tr("Completed") + " · " + attempts.size + "/" + ProbeResult.count
+        attempts.isEmpty() -> tr("No phone check recorded")
         else -> ProbeResult.summary(attempts)
     }
     var portal by mutableStateOf(false)
     val guidance get() = when {
-        portal -> "Open Wi-Fi settings and complete sign-in before checking this network."
-        !connected -> "Choose a Wi-Fi network in Settings to check this phone."
-        running -> "Stay on this Wi-Fi network until the check finishes."
+        portal -> tr("Open Wi-Fi settings and complete sign-in before checking this network.")
+        !connected -> tr("Choose a Wi-Fi network in Settings to check this phone.")
+        running -> tr("Stay on this Wi-Fi network until the check finishes.")
         else -> ProbeResult.guidance(attempts)
     }
     val report get() = buildList {
         add("Digital Calendar & Frame Wi-Fi Doctor")
-        add(model?.getString("name") ?: "Display unspecified")
-        if(hosting) add("Hotspot on this phone · hotspot probe skipped") else if(snapshots.isEmpty()) add("Current phone check: $summary") else add("Network labels chosen manually")
+        add(model?.getString("name") ?: tr("Display unspecified"))
+        if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
         answers.forEachIndexed { i, answer ->
             val label=stages.getJSONObject(i).getString("name")
-            add(ProbeResult.reportLine(label,outcomes.getString(answer),snapshots[i]))
+            add(ProbeResult.reportLine(tr(label),tr(outcomes.getString(answer)),snapshots[i]))
         }
         add(advice)
         add(web)
@@ -144,7 +145,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     private var network: Network? = null
     private var job: Job? = null
     var connected by mutableStateOf(false)
-    var status by mutableStateOf("Unavailable")
+    var status by mutableStateOf(tr("Unavailable"))
     internal var linkRadio by mutableStateOf(Radio(0, null))
         private set
     var routeGeneration by mutableIntStateOf(0)
@@ -179,8 +180,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             try {
                 val result = withContext(Dispatchers.IO) {
                     try { traceService(route, url) }
-                    catch (_: IllegalArgumentException) { "Check the HTTPS address and port." }
-                    catch (_: SecurityException) { "Network access denied." }
+                    catch (_: IllegalArgumentException) { tr("Check the HTTPS address and port.") }
+                    catch (_: SecurityException) { tr("Network access denied.") }
                 }
                 if(manager.activeNetwork==route) service="GET $url\n$result"
             } finally { if(isActive) checkingService=false }
@@ -202,10 +203,10 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         network = wifi
         connected = wifi != null
         status = when {
-            wifi == null || caps == null -> "No active Wi-Fi path"
-            portal -> "Sign in required"
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "Internet validated"
-            else -> "Internet unconfirmed"
+            wifi == null || caps == null -> tr("No active Wi-Fi path")
+            portal -> tr("Sign in required")
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> tr("Internet validated")
+            else -> tr("Internet unconfirmed")
         }
         val local=if(connected) runCatching {
             getApplication<Application>().getSystemService(android.net.wifi.WifiManager::class.java).connectionInfo
@@ -215,21 +216,21 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         val link = wifi?.let(manager::getLinkProperties)
         linkRadio = Radio.read(info)
         config = buildList {
-            link?.interfaceName?.let { add("Interface · $it") }
+            link?.interfaceName?.let { add(tr("Interface") + " · $it") }
             link?.linkAddresses?.forEach { add("IP · $it") }
-            link?.routes?.filter { it.isDefaultRoute }?.mapNotNull { it.gateway?.hostAddress }?.distinct()?.forEach { add("Gateway · $it") }
+            link?.routes?.filter { it.isDefaultRoute }?.mapNotNull { it.gateway?.hostAddress }?.distinct()?.forEach { add(tr("Gateway") + " · $it") }
             link?.dnsServers?.forEach { add("DNS · "+it.hostAddress) }
             link?.mtu?.takeIf { it>0 }?.let { add("MTU · $it bytes") }
-            if (link!=null && Build.VERSION.SDK_INT>=28) add("Private DNS · "+if(link.isPrivateDnsActive) "Active" else "Off")
-            if (link!=null) add("Metered · "+if(manager.isActiveNetworkMetered) "Yes" else "No")
-            linkRadio.standard?.let { add("Standard · $it") }
-            linkRadio.security?.let { add("Security · $it") }
-            linkRadio.tx?.let { add("Transmit link · $it Mbps") }
-            linkRadio.rx?.let { add("Receive link · $it Mbps") }
+            if (link!=null && Build.VERSION.SDK_INT>=28) add(tr("Private DNS ·") + " "+if(link.isPrivateDnsActive) tr("Active") else tr("Off"))
+            if (link!=null) add(tr("Metered ·") + " "+if(manager.isActiveNetworkMetered) tr("Yes") else tr("No"))
+            linkRadio.standard?.let { add(tr("Standard") + " · $it") }
+            linkRadio.security?.let { add(tr("Security") + " · " + tr(it)) }
+            linkRadio.tx?.let { add(tr("Transmit link") + " · $it Mbps") }
+            linkRadio.rx?.let { add(tr("Receive link") + " · $it Mbps") }
             if (linkRadio.tx == null && linkRadio.rx == null) {
-                info?.linkSpeed?.takeIf { it > 0 }?.let { add("Wi-Fi link rate · $it Mbps") }
+                info?.linkSpeed?.takeIf { it > 0 }?.let { add(tr("Wi-Fi link rate") + " · $it Mbps") }
             }
-            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN on current route")
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add(tr("VPN on current route"))
         }
     }
     fun stop() {
@@ -284,13 +285,13 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             bars.isAppearanceLightNavigationBars = !dark
         }
     }
-    val names = listOf("Check","Devices","Tools","Report","Settings")
+    val names = listOf(tr("Check"),tr("Devices"),tr("Tools"),tr("Report"),tr("Settings"))
     val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Build,Icons.Default.List,Icons.Default.Settings)
     MaterialTheme(colorScheme=colors) {
         Scaffold(bottomBar={
             NavigationBar(containerColor=colors.surface) {
                 names.forEachIndexed { i,name ->
-                    NavigationBarItem(d.tab==i || (i==2 && d.tab==5),{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1) },
+                    NavigationBarItem(d.tab==i || (i==2 && d.tab==5),{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall) },
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=colors.primary,selectedTextColor=colors.primary,indicatorColor=colors.primary.copy(alpha=.09f)))
                 }
             }
@@ -301,13 +302,13 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                     .padding(horizontal=16.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     if (d.tab == 0) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                         LabSignature()
-                        IconButton({d.tab=4}) { Icon(Icons.Default.Settings,"Open settings") }
+                        IconButton({d.tab=4}) { Icon(Icons.Default.Settings,tr("Open settings")) }
                     } else Row(verticalAlignment=Alignment.CenterVertically) {
                         if (d.tab == 5) {
                             androidx.activity.compose.BackHandler { d.tab = 2 }
-                            IconButton({d.tab=2}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back to tools") }
+                            IconButton({d.tab=2}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,tr("Back to tools")) }
                         }
-                        Text(if(d.tab==5) "Hotspot" else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                        Text(if(d.tab==5) tr("Hotspot") else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                         if(d.tab==4) ThemeMenu(d)
                     }
                     val context = LocalContext.current
@@ -318,27 +319,27 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                         5 -> Hotspot(d)
                         3 -> {
                             Panel {
-                                Heading(d.model?.getString("name") ?: "Display delivery")
+                                Heading(d.model?.getString("name") ?: tr("Display delivery"))
                                 Text(d.advice)
-                                if(d.hosting) Text("Hotspot on this phone · probe skipped",color=colors.primary)
+                                if(d.hosting) Text(tr("Hotspot on this phone · probe skipped"),color=colors.primary)
                             }
                             Panel {
                                 repeat(3) { i ->
                                     Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Text(d.stages.getJSONObject(i).getString("name"), Modifier.weight(1f))
-                                        Text(if(d.answers[i]==0) "Display untested" else d.outcomes.getString(d.answers[i]),fontWeight=FontWeight.SemiBold)
+                                        Text(tr(d.stages.getJSONObject(i).getString("name")), Modifier.weight(1f))
+                                        Text(if(d.answers[i]==0) tr("Display untested") else tr(d.outcomes.getString(d.answers[i])),fontWeight=FontWeight.SemiBold)
                                     }
-                                    d.stepResult(i)?.let { Text("Phone · "+it,style=MaterialTheme.typography.bodySmall) }
+                                    d.stepResult(i)?.let { Text(tr("Phone ·") + " "+it,style=MaterialTheme.typography.bodySmall) }
                                 }
                                 var preview by remember { mutableStateOf(false) }
-                                TextButton({ preview=!preview }) { Text(if(preview) "Hide details" else "Preview shared text") }
+                                TextButton({ preview=!preview }) { Text(if(preview) tr("Hide details") else tr("Preview shared text")) }
                                 if (preview) CopyLine(d.report)
                             }
                             Button({
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
                                 context.startActivity(Intent.createChooser(send,null))
-                            },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  Share report") }
-                            if(d.save && d.last.isNotEmpty()) { Panel { Heading("Recent phone checks"); Text(d.last) } }
+                            },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  " + tr("Share report")) }
+                            if(d.save && d.last.isNotEmpty()) { Panel { Heading(tr("Recent phone checks")); Text(d.last) } }
                         }
                         4 -> Settings(d)
                     }
@@ -360,7 +361,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val context = LocalContext.current
     val ink = MaterialTheme.colorScheme.onSurface
     Row(
-        Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Open SmartFrameLab website") {
+        Modifier.heightIn(min = 48.dp).clickable(onClickLabel = tr("Open SmartFrameLab website")) {
             openLink(context, "https://smartframelab.com/")
         },
         verticalAlignment = Alignment.CenterVertically,
@@ -388,7 +389,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
 
 private fun openLink(context: Context, url: String) {
     try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(context,"No browser available",0).show() }
+    catch (_: ActivityNotFoundException) { android.widget.Toast.makeText(context,tr("No browser available"),0).show() }
 }
 
 @Composable private fun Link(text:String,url:String) {
@@ -427,13 +428,13 @@ private fun openLink(context: Context, url: String) {
     var sheet by remember { mutableStateOf("") }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Text("Wi-Fi Doctor",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        TextButton({d.tab=1}) { Text(if(d.model==null) "Choose display" else "My display") }
+        TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
     }
     Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
             Column(Modifier.weight(1f)) {
-                Heading(d.ssid.ifBlank { if(d.connected) "Current Wi-Fi" else "Wi-Fi offline" })
+                Heading(d.ssid.ifBlank { if(d.connected) tr("Current Wi-Fi") else tr("Wi-Fi offline") })
                 Text(listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -441,11 +442,11 @@ private fun openLink(context: Context, url: String) {
         }
     }
     if(d.hosting && !d.connected) {
-        Button({d.tab=5},Modifier.fillMaxWidth()) {Text("Record hotspot delivery")}
+        Button({d.tab=5},Modifier.fillMaxWidth()) {Text(tr("Record hotspot delivery"))}
     }
     if (!d.hosting || d.connected) Panel {
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            val fraction by animateFloatAsState(d.samples.size.toFloat()/ProbeResult.count,label="Request progress")
+            val fraction by animateFloatAsState(d.samples.size.toFloat()/ProbeResult.count,label=tr("Request progress"))
             Box(Modifier.size(124.dp),contentAlignment=Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                     val stroke=Stroke(6.dp.toPx(),cap=StrokeCap.Round)
@@ -462,34 +463,34 @@ private fun openLink(context: Context, url: String) {
                 }
             }
             Heading(when {
-                d.running -> "Checking Wi-Fi…"
-                d.portal -> "Sign in to Wi-Fi"
-                !d.connected -> "Wi-Fi offline"
-                d.samples.isEmpty() -> "Ready to check"
-                d.median == null -> "No verified replies"
-                d.samples.any { it == null } -> "Some requests failed"
-                else -> "Median response"
+                d.running -> tr("Checking Wi-Fi…")
+                d.portal -> tr("Sign in to Wi-Fi")
+                !d.connected -> tr("Wi-Fi offline")
+                d.samples.isEmpty() -> tr("Ready to check")
+                d.median == null -> tr("No verified replies")
+                d.samples.any { it == null } -> tr("Some requests failed")
+                else -> tr("Median response")
             })
             if(d.running || d.samples.isNotEmpty()) CopyLine(d.summary)
             if(d.samples.isNotEmpty()) ResponseChart(d.samples)
-            if(!d.running && d.attempts.isNotEmpty()) TextButton({sheet="Requests"}) {Text("Request details  ›")}
+            if(!d.running && d.attempts.isNotEmpty()) TextButton({sheet="Requests"}) {Text(tr("Request details  ›"))}
         }
         Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal && !d.checkingService) {
-            Text(if(d.running) "Stop" else if(d.samples.isEmpty()) "Run Wi-Fi check" else "Check again")
+            Text(if(d.running) tr("Stop") else if(d.samples.isEmpty()) tr("Run Wi-Fi check") else tr("Check again"))
         }
         Text(d.guidance,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text("Open network details") }
+        if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text(tr("Open network details")) }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices",R.drawable.tool_nearby,open) } }
-        Box(Modifier.weight(1f)) { QuickTool("Hotspot",R.drawable.tool_hotspot){d.tab=5} }
+        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"),R.drawable.tool_nearby,open) } }
+        Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"),R.drawable.tool_hotspot){d.tab=5} }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.weight(1f)) { QuickTool("API test",R.drawable.tool_api){sheet="Service"} }
-        Box(Modifier.weight(1f)) { QuickTool("Network details",R.drawable.tool_network){sheet="Network"} }
+        Box(Modifier.weight(1f)) { QuickTool(tr("API test"),R.drawable.tool_api){sheet="Service"} }
+        Box(Modifier.weight(1f)) { QuickTool(tr("Network details"),R.drawable.tool_network){sheet="Network"} }
     }
     if(d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp)) { Heading("Last check  ›"); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
+        Column(Modifier.padding(18.dp)) { Heading(tr("Last check  ›")); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
     }
     if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
 }
@@ -503,50 +504,50 @@ private fun openLink(context: Context, url: String) {
                 "Requests" -> Requests(d)
                 else -> ServiceCheck(d)
             }
-            TextButton(dismiss,Modifier.align(Alignment.End).padding(end=16.dp)){Text("Done")}
+            TextButton(dismiss,Modifier.align(Alignment.End).padding(end=16.dp)){Text(tr("Done"))}
         }
     }
 }
 
 @Composable private fun Requests(d:Doctor) {
     Panel {
-        Heading("Requests · "+d.attempts.size)
+        Heading(tr("Requests ·") + " "+d.attempts.size)
         CopyLine("GET "+CHECK)
         d.attempts.forEachIndexed { i,a ->
-            CopyLine(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.elapsed?.let{"$it ms"},a.reason ?: a.failure?.label ?: "Verified").joinToString(" · "))
+            CopyLine(listOfNotNull("#"+(i+1),a.code?.let{"HTTP $it"},a.elapsed?.let{"$it ms"},a.reason?.let(::tr) ?: a.failure?.label?.let(::tr) ?: tr("Verified")).joinToString(" · "))
         }
     }
 }
 
 @Composable private fun ServiceCheck(d:Doctor) {
     Panel {
-        Heading("Test a service")
+        Heading(tr("Test a service"))
         var address by remember { mutableStateOf("") }
         DisposableEffect(d) { onDispose { d.cancelService() } }
         val url=ProbeResult.serviceURL(address)
         TextField(address,{address=it; d.service=""},Modifier.fillMaxWidth(),singleLine=true,enabled=!d.checkingService,
-            label={Text("HTTPS address")},placeholder={Text("https://example.com/health")})
-        TextButton({ address = CHECK; d.service = "" }, enabled = !d.checkingService) { Text("Use SmartFrameLab test URL") }
+            label={Text(tr("HTTPS address"))},placeholder={Text("https://example.com/health")})
+        TextButton({ address = CHECK; d.service = "" }, enabled = !d.checkingService) { Text(tr("Use SmartFrameLab test URL")) }
         if(!d.connected || d.portal) Text(d.guidance)
-        Text("One GET request. Use a public health endpoint without credentials or query parameters.",style=MaterialTheme.typography.bodySmall)
+        Text(tr("One GET request. Use a public health endpoint without credentials or query parameters."),style=MaterialTheme.typography.bodySmall)
         Button({d.testService(address)},enabled=url!=null && d.connected && !d.portal && !d.running && !d.checkingService) {
-            Text(if(d.checkingService) "Checking…" else "Send GET")
+            Text(if(d.checkingService) tr("Checking…") else tr("Send GET"))
         }
-        if (d.checkingService) TextButton({ d.cancelService() }) { Text("Cancel") }
+        if (d.checkingService) TextButton({ d.cancelService() }) { Text(tr("Cancel")) }
         if (d.service.isNotEmpty()) CopyLine(d.service)
     }
 }
 
 @Composable private fun CopyLine(value:String) {
     val context=LocalContext.current
-    Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clickable(onClickLabel="Copy") {
+    Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clickable(onClickLabel=tr("Copy")) {
         val clip=ClipData.newPlainText("Wi-Fi Doctor",value)
         if(Build.VERSION.SDK_INT>=33) clip.description.extras=PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true) }
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        if(Build.VERSION.SDK_INT<33) android.widget.Toast.makeText(context,"Copied",0).show()
+        if(Build.VERSION.SDK_INT<33) android.widget.Toast.makeText(context,tr("Copied"),0).show()
     },verticalAlignment=Alignment.CenterVertically) {
         Text(value,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-        Icon(androidx.compose.ui.res.painterResource(R.drawable.copy_result),"Copy",Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.copy_result),tr("Copy"),Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -555,39 +556,39 @@ private fun openLink(context: Context, url: String) {
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){d.refresh()}
     Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("Current Wi-Fi",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            IconButton({d.refresh()}) { Icon(Icons.Default.Refresh,"Refresh") }
+            Text(tr("Current Wi-Fi"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            IconButton({d.refresh()}) { Icon(Icons.Default.Refresh,tr("Refresh")) }
         }
         Text(d.status)
         if(d.connected) {
-            if(d.ssid.isNotBlank()) CopyLine("Network · "+d.ssid)
+            if(d.ssid.isNotBlank()) CopyLine(tr("Network ·") + " "+d.ssid)
             else if(context.checkSelfPermission(ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                Text("Android may require precise location to show the network name.",style=MaterialTheme.typography.bodySmall)
-                TextButton({permission.launch(arrayOf(ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION))}){Text("Show Wi-Fi name")}
-            } else Text("Name hidden by Android. Check location settings.")
-            CopyLine(listOf(d.band,d.radio).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{"Radio details unavailable"})
+                Text(tr("Android may require precise location to show the network name."),style=MaterialTheme.typography.bodySmall)
+                TextButton({permission.launch(arrayOf(ACCESS_COARSE_LOCATION,ACCESS_FINE_LOCATION))}){Text(tr("Show Wi-Fi name"))}
+            } else Text(tr("Name hidden by Android. Check location settings."))
+            CopyLine(listOf(d.band,d.radio).filter{it.isNotBlank()}.joinToString(" · ").ifBlank{tr("Radio details unavailable")})
             var more by remember { mutableStateOf(false) }
-            val primary=d.config.filter { it.startsWith("Gateway") || it.startsWith("DNS") || it.startsWith("IP") && !it.contains(":") }
+            val primary=d.config.filter { it.startsWith(tr("Gateway")) || it.startsWith("DNS") || it.startsWith("IP") && !it.contains(":") }
             primary.forEach { CopyLine(it) }
             if(d.config.size>primary.size) {
-                TextButton({more=!more}) { Text(if(more) "Less" else "More network details") }
+                TextButton({more=!more}) { Text(if(more) tr("Less") else tr("More network details")) }
                 if(more) (d.config-primary.toSet()).forEach {CopyLine(it)}
             }
         }
         val supported = d.model?.optString("band")
         if ((supported=="single" && d.band=="5 GHz") ||
         (supported in listOf("single","dual") && d.band=="6 GHz")) {
-            Text("This phone uses "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
+            Text(tr("This phone uses") + " "+d.band+". Check whether your router also offers 2.4 GHz for the display. Both bands may share a name.")
         }
-        TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text("Open Wi-Fi settings") }
+        TextButton({ context.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) }) { Text(tr("Open Wi-Fi settings")) }
     }
 }
 
 internal fun JSONObject.bands() = when(getString("band")) {
-    "single" -> "2.4 GHz only"
-    "listed24" -> "2.4 GHz listed · 5 GHz unclear"
-    "dual" -> "2.4 and 5 GHz"
-    else -> "Check model variant"
+    "single" -> tr("2.4 GHz only")
+    "listed24" -> tr("2.4 GHz listed · 5 GHz unclear")
+    "dual" -> tr("2.4 and 5 GHz")
+    else -> tr("Check model variant")
 }
 
 @Composable private fun Devices(d:Doctor) {
@@ -613,16 +614,16 @@ internal fun JSONObject.bands() = when(getString("band")) {
         LazyColumn(Modifier.weight(1f),state=state,verticalArrangement=Arrangement.spacedBy(8.dp)) {
             item {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text("Brand or model") },
+                    TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text(tr("Brand or model")) },
                     shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
                     focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
-                    val options = mapOf("" to "All models","dual" to "Dual band","single" to "2.4 GHz only","listed24" to "2.4 GHz listed","unknown" to "Unspecified")
+                    val options = mapOf("" to tr("All models"),"dual" to tr("Dual band"),"single" to tr("2.4 GHz only"),"listed24" to tr("2.4 GHz listed"),"unknown" to tr("Unspecified"))
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         options.forEach { (key,label)-> FilterChip(shape=CircleShape,border=null,colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.surface,selectedContainerColor=MaterialTheme.colorScheme.primary,selectedLabelColor=MaterialTheme.colorScheme.onPrimary),selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
                     }
                     if(d.connected) NearbyLink(d)
-                    Text("${matches.size} of ${d.devices.length()} models · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
-                    if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text("Clear filters")}
+                    Text(tr("Models") + " · " + matches.size + "/" + d.devices.length() + " · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
+                    if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text(tr("Clear filters"))}
                 }
             }
             groups.forEach { (letter,rows) ->
@@ -666,62 +667,62 @@ internal fun JSONObject.bands() = when(getString("band")) {
 @Composable private fun Hotspot(d:Doctor) {
     Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("This phone hosts the hotspot",Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+            Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
             Switch(d.hosting,{ d.changeHost(it) },enabled=!d.running)
         }
-        Text(if(d.hosting) "Join the display to your phone’s hotspot. Send a photo or event and record the result below. Mobile data may apply."
-        else "Using another phone’s hotspot? Join it on both devices. Phone checks are optional.",style=MaterialTheme.typography.bodyMedium)
+        Text(if(d.hosting) tr("Join the display to your phone’s hotspot. Send a photo or event and record the result below. Mobile data may apply.")
+        else tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional."),style=MaterialTheme.typography.bodyMedium)
     }
     Panel {
-        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: "Choose your display") }
+        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: tr("Choose your display")) }
         d.model?.let { model ->
             Heading(model.bands())
-            DetailLink("View model details", d.web)
+            DetailLink(tr("View model details"), d.web)
         }
         var routerOpen by remember { mutableStateOf(false) }
-        TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) "Hide router" else "Router options") }
+        TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) tr("Hide router") else tr("Router options")) }
         if(routerOpen) {
             Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){if(d.router!=it) d.clearComparison();d.router=it}
-            DetailLink("View router guide", WEB, d.routers.getJSONObject(d.router).getString("name"))
+            DetailLink(tr("View router guide"), WEB, d.routers.getJSONObject(d.router).getString("name"))
         }
     }
     val order = if(d.hosting) listOf(1,0,2) else listOf(0,1,2)
     order.forEach { i ->
         Panel {
             val stage = d.stages.getJSONObject(i)
-            Heading(stage.getString("name"))
+            Heading(tr(stage.getString("name")))
             if (i==1 && d.hosting) {
-                Text("Phone check skipped",color=MaterialTheme.colorScheme.primary)
+                Text(tr("Phone check skipped"),color=MaterialTheme.colorScheme.primary)
             } else {
                 var tips by remember(i) { mutableStateOf(false) }
-                TextButton({tips=!tips}) { Text(if(tips) "Hide tips" else "How to test") }
-                if(tips) Text(stage.getString("tip"))
+                TextButton({tips=!tips}) { Text(if(tips) tr("Hide tips") else tr("How to test")) }
+                if(tips) Text(tr(stage.getString("tip")))
                 val current=d.testingStep==i
                 val previous=d.stepResult(i)
                 if(current || (d.connected && !d.portal)) Button({ if(current) d.stop() else d.start(i) },
                 enabled=current || (!d.running && !d.checkingService && d.connected && !d.portal),
                 modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                    Text(if(current) "Stop · "+d.summary else if(previous==null) "Check phone · Step "+(i+1) else "Recheck phone · Step "+(i+1))
+                    Text(if(current) tr("Stop ·") + " "+d.summary else if(previous==null) tr("Check phone · Step") + " "+(i+1) else tr("Recheck phone · Step") + " "+(i+1))
                 }
-                previous?.let { Text("Last completed · "+it,style=MaterialTheme.typography.bodyMedium) }
+                previous?.let { Text(tr("Last completed ·") + " "+it,style=MaterialTheme.typography.bodyMedium) }
             }
-            Text("Display delivery",style=MaterialTheme.typography.labelLarge)
-            Choice(List(4){d.outcomes.getString(it)},d.answers[i]) { value ->
+            Text(tr("Display delivery"),style=MaterialTheme.typography.labelLarge)
+            Choice(List(4){tr(d.outcomes.getString(it))},d.answers[i]) { value ->
                 d.answers=d.answers.toMutableList().apply { set(i,value) }
             }
         }
     }
     Panel {
         Heading(d.advice)
-        Button({ d.tab=3 }) { Text("Preview report") }
-        TextButton({ d.clearComparison() }) { Text("Clear comparison") }
+        Button({ d.tab=3 }) { Text(tr("Preview report")) }
+        TextButton({ d.clearComparison() }) { Text(tr("Clear comparison")) }
     }
 }
 
 @Composable private fun ThemeMenu(d:Doctor) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({open=true},Modifier.semantics { contentDescription="Theme" }) {
+        IconButton({open=true},Modifier.semantics { contentDescription=tr("Theme") }) {
             Canvas(Modifier.size(24.dp).background(MaterialTheme.colorScheme.onSurface,CircleShape)
                 .padding(2.dp).clip(CircleShape)) {
                 drawArc(Color.White,90f,180f,true)
@@ -729,7 +730,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             }
         }
         DropdownMenu(open,{open=false}) {
-            listOf("System","Light","Dark").forEachIndexed { i,name ->
+            listOf(tr("System"),tr("Light"),tr("Dark")).forEachIndexed { i,name ->
                 DropdownMenuItem(text={Text(name)},onClick={
                     d.theme=i
                     d.prefs.edit().putInt("theme",i).apply()
@@ -742,13 +743,14 @@ internal fun JSONObject.bands() = when(getString("band")) {
 
 @Composable private fun Settings(d:Doctor) {
     Panel {
-        Heading("About")
+        LanguagePicker(d)
+        Heading(tr("About"))
         LabSignature()
         Text("Digital Calendar & Frame Wi-Fi Doctor",fontWeight=FontWeight.SemiBold)
         Column {
-            DetailLink("Web checker",d.web,icon=Icons.Default.Search)
-            DetailLink("More projects","https://smartframelab.com/about/#projects",icon=Icons.Default.List)
-            DetailLink("Hotspot guide","https://smartframelab.com/guides/digital-frame-wifi-hotspot/",icon=Icons.Default.Info)
+            DetailLink(tr("Web checker"),d.web,icon=Icons.Default.Search)
+            DetailLink(tr("More projects"),"https://smartframelab.com/about/#projects",icon=Icons.Default.List)
+            DetailLink(tr("Hotspot guide"),"https://smartframelab.com/guides/digital-frame-wifi-hotspot/",icon=Icons.Default.Info)
         }
     }
     val context=LocalContext.current
@@ -757,7 +759,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
-                Heading("GitHub · Source & license")
+                Heading(tr("GitHub · Source & license"))
                 Text("v0.5.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
@@ -767,29 +769,29 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Text("smartframelab/calendar-wifi-doctor",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
             Text("↗")
         }
-        Text("Android releases and iOS source",style=MaterialTheme.typography.bodySmall)
-        TextButton({show=true},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)) { Text("MITNC-1.0 · License & notices") }
+        Text(tr("Android releases and iOS source"),style=MaterialTheme.typography.bodySmall)
+        TextButton({show=true},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)) { Text(tr("MITNC-1.0 · License & notices")) }
     }
-    if(show) AlertDialog(onDismissRequest={show=false},title={Text("License & notices")},text={
+    if(show) AlertDialog(onDismissRequest={show=false},title={Text(tr("License & notices"))},text={
         val notice=remember { context.assets.open("Notices.txt").bufferedReader().use { it.readText() } }
         Text(notice,Modifier.verticalScroll(rememberScrollState()))
-    },confirmButton={TextButton({show=false}){Text("Done")}})
+    },confirmButton={TextButton({show=false}){Text(tr("Done"))}})
     Panel {
-        Heading("Privacy")
+        Heading(tr("Privacy"))
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Text("Keep up to five phone checks",Modifier.weight(1f))
+            Text(tr("Keep up to five phone checks"),Modifier.weight(1f))
             Switch(d.save,{ enabled ->
                 d.save=enabled
                 if(!enabled) d.last=""
                 d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).apply()
             },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
         }
-        Text("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports.")
+        Text(tr("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports."))
     }
     Panel {
-        Heading("Local network")
+        Heading(tr("Local network"))
         NearbyLink(d)
-        Text("Search only when you choose. Service names are never saved or shared.")
+        Text(tr("Search only when you choose. Service names are never saved or shared."))
     }
 }
 
@@ -809,17 +811,17 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Column {
                 Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(router ?: "SmartFrameLab", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    TextButton({ visible = false }) { Text("Done") }
+                    TextButton({ visible = false }) { Text(tr("Done")) }
                 }
                 var failure by remember { mutableStateOf("") }
                 var loading by remember { mutableStateOf(true) }
                 if (failure.isNotEmpty()) {
                     Column(Modifier.padding(24.dp)) {
-                        Heading("Guide unavailable")
+                        Heading(tr("Guide unavailable"))
                         Text(failure)
                         CopyLine(url)
-                        TextButton({ loading = true; failure = "" }) { Text("Try again") }
-                        TextButton({openLink(context,url)}) { Text("Open in browser") }
+                        TextButton({ loading = true; failure = "" }) { Text(tr("Try again")) }
+                        TextButton({openLink(context,url)}) { Text(tr("Open in browser")) }
                     }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -841,7 +843,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
                                             if (uri.host == "smartframelab.com" && uri.port in listOf(-1,443)) return false
                                             if (request.isForMainFrame) {
                                                 if (request.hasGesture()) openLink(context, uri.toString())
-                                                else failure = "Redirect blocked"
+                                                else failure = tr("Redirect blocked")
                                             }
                                             return true
                                         }
