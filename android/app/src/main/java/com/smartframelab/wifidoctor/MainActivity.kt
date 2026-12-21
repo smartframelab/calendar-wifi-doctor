@@ -113,6 +113,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     var theme by mutableIntStateOf(prefs.getInt("theme",0))
     var save by mutableStateOf(prefs.getBoolean("save",false))
+    var metrics by mutableStateOf(if (save) prefs.getString("metrics","").orEmpty() else "")
     var last by mutableStateOf(prefs.getString("last","").orEmpty())
     var running by mutableStateOf(false)
     internal var attempts by mutableStateOf(emptyList<Attempt>())
@@ -132,14 +133,13 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     }
     val report get() = buildList {
         add("Digital Calendar & Frame Wi-Fi Doctor")
-        add(model?.getString("name") ?: tr("Display unspecified"))
         if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
         answers.forEachIndexed { i, answer ->
             val label=stages.getJSONObject(i).getString("name")
-            add(ProbeResult.reportLine(tr(label),tr(outcomes.getString(answer)),snapshots[i]))
+            add(ProbeResult.reportLine(tr(label),tr(outcomes.getString(answer)),snapshots[i]?.substringAfter(" · ")))
         }
         add(advice)
-        add(web)
+        add(WEB)
     }.joinToString("\n\n")
 
     private val manager = app.getSystemService(ConnectivityManager::class.java)
@@ -266,7 +266,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             testingStep=-1
             if (save) {
                 last = (listOf(DateFormat.getDateTimeInstance().format(Date())+" · "+summary)+last.lines().filter { it.isNotBlank() }).take(5).joinToString("\n")
-                prefs.edit().putString("last",last).apply()
+                metrics = appendCheck(metrics, CheckStats.from(attempts))
+                prefs.edit().putString("last",last).putString("metrics",metrics).apply()
             }
         }
     }
@@ -312,7 +313,6 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                         Text(if(d.tab==5) tr("Hotspot") else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                         if(d.tab==4) ThemeMenu(d)
                     }
-                    val context = LocalContext.current
                     when(d.tab) {
                         0 -> Check(d)
                         1 -> Devices(d)
@@ -332,15 +332,17 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                                     }
                                     d.stepResult(i)?.let { Text(tr("Phone ·") + " "+it,style=MaterialTheme.typography.bodySmall) }
                                 }
-                                var preview by remember { mutableStateOf(false) }
-                                TextButton({ preview=!preview }) { Text(if(preview) tr("Hide details") else tr("Preview shared text")) }
-                                if (preview) CopyLine(d.report)
                             }
-                            Button({
-                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,d.report)
-                                context.startActivity(Intent.createChooser(send,null))
-                            },Modifier.fillMaxWidth(),enabled=!d.running) { Icon(Icons.Default.Share,null); Text("  " + tr("Share report")) }
-                            if(d.save && d.last.isNotEmpty()) { Panel { Heading(tr("Recent phone checks")); Text(d.last) } }
+                            if (!d.running) ExportPreview(d.report)
+                            if (d.save && d.last.isNotBlank()) CheckHistory(d)
+                            else Panel {
+                                Heading(tr("Recent phone checks"))
+                                if (d.save) Text(tr("Save two new checks to compare them. Older summaries are read-only."))
+                                else {
+                                    Text(tr("Enable history in Settings to compare up to five phone checks."))
+                                    TextButton({ d.tab = 4 }) { Text(tr("Settings")) }
+                                }
+                            }
                         }
                         4 -> Settings(d)
                     }
@@ -761,7 +763,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading(tr("GitHub · Source & license"))
-                Text("v0.6.1-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.7.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {
@@ -783,8 +785,8 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Text(tr("Keep up to five phone checks"),Modifier.weight(1f))
             Switch(d.save,{ enabled ->
                 d.save=enabled
-                if(!enabled) d.last=""
-                d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).apply()
+                if(!enabled) { d.last=""; d.metrics="" }
+                d.prefs.edit().putBoolean("save",enabled).putString("last",d.last).putString("metrics",d.metrics).apply()
             },colors=SwitchDefaults.colors(checkedTrackColor=MaterialTheme.colorScheme.primary))
         }
         Text(tr("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports."))
@@ -883,6 +885,68 @@ internal fun JSONObject.bands() = when(getString("band")) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExportPreview(text: String) {
+    val context = LocalContext.current
+    var preview by remember(text) { mutableStateOf(false) }
+    FilledTonalButton({ preview = true }, Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Share, null)
+        Text("  " + tr("Preview shared text"))
+    }
+    if (preview) AlertDialog(
+        onDismissRequest = { preview = false },
+        title = { Text(tr("Preview shared text")) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { CopyLine(text) } },
+        dismissButton = { TextButton({ preview = false }) { Text(tr("Done")) } },
+        confirmButton = {
+            Button({
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                context.startActivity(Intent.createChooser(send, null))
+                preview = false
+            }) { Text(tr("Share report")) }
+        }
+    )
+}
+
+@Composable
+private fun CheckHistory(d: Doctor) {
+    val rows = d.last.lines()
+    val stats = d.metrics.lines().takeWhile { CheckStats.decode(it) != null }.mapNotNull(CheckStats::decode).take(rows.size)
+    var selected by remember(d.last, d.metrics) { mutableStateOf(listOf(0, 1).take(stats.size)) }
+    Panel {
+        Heading(tr("Recent phone checks"))
+        Text(if (stats.size < 2) tr("Save two new checks to compare them. Older summaries are read-only.")
+            else tr("Select two checks to compare."), style = MaterialTheme.typography.bodySmall)
+        rows.forEachIndexed { index, row ->
+            if (index >= stats.size) Text(row, style = MaterialTheme.typography.bodySmall)
+            else {
+                val active = index in selected
+                Surface(onClick = {
+                    selected = if (active) selected - index else (selected + index).takeLast(2)
+                }, shape = RoundedCornerShape(18.dp), color = if (active) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(active, null)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(row.substringBefore(" · "), style = MaterialTheme.typography.labelMedium)
+                            val stat = stats[index]
+                            Text("${stat.replies}/${ProbeResult.count}  ·  " + (stat.median?.let { "$it ms" } ?: "—"),
+                                style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        }
+        if (selected.size == 2) {
+            val pair = CheckPair(stats[selected.max()], stats[selected.min()])
+            val comparison = pair.render(::tr)
+            Text(comparison)
+            ExportPreview("Wi-Fi Doctor · " + tr("Recent phone checks") + "\n\n" + comparison)
         }
     }
 }

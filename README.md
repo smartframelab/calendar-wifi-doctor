@@ -40,6 +40,12 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
+## Compare phone checks on Android 0.7
+
+Turn on **Settings → Keep up to five phone checks** before running two checks. Open **Report** and select two rows. The arrow runs from the earlier check to the later one. Compare verified replies first. A lower median with fewer replies can hide timeouts. A dash means no verified timing was available. Older text summaries remain readable until they roll out of history.
+
+Preview the current report or the selected comparison separately. Tap the preview text to copy it. The comparison includes only reply counts, median times and differences. Neither Android export includes timestamps, the display model or network identifiers. Turning history off clears both the summaries and comparison data.
+
 ## Display settings on Android 0.6.1
 
 Open **Tools → Read display settings**. Photograph the network page or select a screenshot. Keep passwords and QR codes out of view. Check the IPv4 address, gateway and DNS against the display before tapping **Confirm and check**. You can also type them in. Missing or conflicting labels stay blank. These checks explain common address problems without connecting to the display. Closing the sheet discards the values.
@@ -141,7 +147,7 @@ On iPhone, **Show network name and security** can request precise location permi
 
 You can keep up to five timestamped check summaries in Settings. Turn history off to clear them. Network addresses and nearby service names stay out of saved summaries.
 
-No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. Sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
+No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. On iOS, sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
 
@@ -232,7 +238,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.5.1 | Android development build | Compare signal at two display locations and record delivery at each spot. |
 | 0.6 | Android development build | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
 | 0.6.1 | Android development build | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
-| 0.7 | Planned | Compare saved sessions and preview a redacted export. |
+| 0.7 | Android development build | Compare saved sessions and preview a redacted export. |
 | 0.8 | Five languages in development builds | Check TalkBack, VoiceOver, large text, contrast and reduced motion. |
 | 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |

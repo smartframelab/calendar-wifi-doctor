@@ -401,7 +401,12 @@
     "The display and gateway have the same address. Check both fields on the display.": "相框和网关的地址相同，请在相框上核对这两项。",
     "Check the default gateway or switch the display to automatic IP settings.": "请检查默认网关，或将相框改为自动获取 IP。",
     "Check for another DNS server or try automatic DNS on the display.": "检查有无备用 DNS，或在相框上试用自动 DNS。",
-    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "仅凭地址无法判断能否联网。请发送新照片或日程，查看相框是否收到。"
+    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "仅凭地址无法判断能否联网。请发送新照片或日程，查看相框是否收到。",
+    "Earlier → Latest selected": "较早记录 → 较新记录",
+    "Only verified replies count. These times measure the phone, not the display.": "仅统计验证成功的响应。耗时来自手机，不能代表相框。",
+    "Select two checks to compare.": "选择两次检查进行对比。",
+    "Save two new checks to compare them. Older summaries are read-only.": "保存两次新检查即可对比。旧版摘要仅供查看。",
+    "Enable history in Settings to compare up to five phone checks.": "在设置中开启历史记录，最多可保留五次手机检查供对比。"
   },
   "es": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "No se detectó 2,4 GHz. Revisa las bandas del router.",
@@ -805,7 +810,12 @@
     "The display and gateway have the same address. Check both fields on the display.": "La pantalla y la puerta de enlace tienen la misma dirección. Revisa ambas.",
     "Check the default gateway or switch the display to automatic IP settings.": "Comprueba la puerta de enlace o activa la IP automática en la pantalla.",
     "Check for another DNS server or try automatic DNS on the display.": "Busca otro servidor DNS o prueba el DNS automático en la pantalla.",
-    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Una dirección no confirma el acceso a internet. Envía una foto o evento y comprueba la pantalla."
+    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Una dirección no confirma el acceso a internet. Envía una foto o evento y comprueba la pantalla.",
+    "Earlier → Latest selected": "Anterior → Más reciente",
+    "Only verified replies count. These times measure the phone, not the display.": "Solo cuentan las respuestas verificadas. Los tiempos corresponden al teléfono, no a la pantalla.",
+    "Select two checks to compare.": "Selecciona dos pruebas para comparar.",
+    "Save two new checks to compare them. Older summaries are read-only.": "Guarda dos pruebas nuevas para compararlas. Los resúmenes anteriores son de solo lectura.",
+    "Enable history in Settings to compare up to five phone checks.": "Activa el historial en Ajustes para comparar hasta cinco pruebas."
   },
   "de": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "Kein 2,4 GHz erkannt. Routereinstellungen prüfen.",
@@ -1209,7 +1219,12 @@
     "The display and gateway have the same address. Check both fields on the display.": "Display und Gateway haben dieselbe Adresse. Beide Werte prüfen.",
     "Check the default gateway or switch the display to automatic IP settings.": "Standardgateway prüfen oder automatische IP-Vergabe am Display aktivieren.",
     "Check for another DNS server or try automatic DNS on the display.": "Weiteren DNS-Server prüfen oder automatisches DNS am Display testen.",
-    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Eine Adresse allein bestätigt keinen Internetzugang. Neues Foto oder neuen Termin senden und Display prüfen."
+    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Eine Adresse allein bestätigt keinen Internetzugang. Neues Foto oder neuen Termin senden und Display prüfen.",
+    "Earlier → Latest selected": "Älter → Neuer",
+    "Only verified replies count. These times measure the phone, not the display.": "Nur bestätigte Antworten zählen. Die Zeiten gelten für das Telefon, nicht für das Display.",
+    "Select two checks to compare.": "Zwei Messungen zum Vergleich auswählen.",
+    "Save two new checks to compare them. Older summaries are read-only.": "Zwei neue Messungen für den Vergleich speichern. Alte Zusammenfassungen sind nur lesbar.",
+    "Enable history in Settings to compare up to five phone checks.": "Verlauf in den Einstellungen aktivieren, um bis zu fünf Messungen zu vergleichen."
   },
   "tr": {
     "2.4 GHz didn’t appear in recent readings. For a 2.4 GHz display, check the router’s band settings.": "2,4 GHz görünmüyor. Modem bantlarını kontrol edin.",
@@ -1613,6 +1628,11 @@
     "The display and gateway have the same address. Check both fields on the display.": "Ekran ve ağ geçidi aynı adrese sahip. İki alanı da kontrol edin.",
     "Check the default gateway or switch the display to automatic IP settings.": "Varsayılan ağ geçidini kontrol edin veya ekranda otomatik IP ayarını seçin.",
     "Check for another DNS server or try automatic DNS on the display.": "Başka bir DNS sunucusu olup olmadığına bakın veya otomatik DNS deneyin.",
-    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Adres tek başına internet erişimini doğrulamaz. Yeni bir fotoğraf veya etkinlik gönderip ekranı kontrol edin."
+    "An address alone cannot confirm internet access. Send a new photo or event and check the display.": "Adres tek başına internet erişimini doğrulamaz. Yeni bir fotoğraf veya etkinlik gönderip ekranı kontrol edin.",
+    "Earlier → Latest selected": "Önceki → Daha yeni",
+    "Only verified replies count. These times measure the phone, not the display.": "Yalnızca doğrulanmış yanıtlar sayılır. Süreler ekrana değil telefona aittir.",
+    "Select two checks to compare.": "Karşılaştırmak için iki kontrol seçin.",
+    "Save two new checks to compare them. Older summaries are read-only.": "Karşılaştırmak için iki yeni kontrol kaydedin. Eski özetler salt okunurdur.",
+    "Enable history in Settings to compare up to five phone checks.": "Beş kontrole kadar karşılaştırmak için ayarlardan geçmişi açın."
   }
 }
