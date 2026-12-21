@@ -1,0 +1,100 @@
+package com.smartframelab.wifidoctor
+
+import android.os.SystemClock
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun Tools(d: Doctor) {
+    var sheet by remember { mutableStateOf("") }
+    SignalPanel(d)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { QuickTool("Network details", R.drawable.tool_network) { sheet = "Network" } }
+        Box(Modifier.weight(1f)) { QuickTool("Hotspot", R.drawable.tool_hotspot) { d.tab = 5 } }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { QuickTool("API test", R.drawable.tool_api) { sheet = "Service" } }
+        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices", R.drawable.tool_nearby, open) } }
+    }
+    if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
+}
+
+@Composable
+private fun SignalPanel(d: Doctor) {
+    val owner = LocalView.current.findViewTreeLifecycleOwner()
+    val r = d.linkRadio
+    var history by remember(d.routeGeneration, r.mhz) { mutableStateOf(emptyList<Reading>()) }
+    var paused by remember(d.routeGeneration, r.mhz) { mutableStateOf(false) }
+    LaunchedEffect(owner, paused, d.routeGeneration, r.mhz) {
+        if (paused) return@LaunchedEffect
+        owner?.lifecycle?.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            history = emptyList()
+            while (true) {
+                d.refresh()
+                if (d.connected) history = history.appendReading(SystemClock.elapsedRealtime(), d.linkRadio.dbm)
+                delay(2000)
+            }
+        }
+    }
+
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Phone signal", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (d.connected) TextButton({ paused = !paused }) { Text(if (paused) "Restart" else "Pause") }
+        }
+        if (!d.connected) {
+            Text("Connect this phone to Wi-Fi to see signal readings. Hosting a hotspot? Record delivery in Hotspot below.")
+            return@Panel
+        }
+        val values = history.mapNotNull { it.dbm }
+        val current = history.lastOrNull()?.dbm
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(current?.let { "$it dBm" } ?: "—", Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(listOfNotNull(r.band.takeIf { it.isNotBlank() }, r.channel?.let { "Ch $it" }).joinToString(" · "))
+        }
+        if (values.isNotEmpty()) {
+            val accent = MaterialTheme.colorScheme.primary
+            val guide = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)
+            Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+                for (y in listOf(.2f, .5f, .8f)) drawLine(guide, Offset(0f, size.height*y), Offset(size.width, size.height*y))
+                val end = history.last().time
+                var previous: Offset? = null
+                for (sample in history) {
+                    val point = sample.dbm?.let {
+                        Offset(size.width * (1f - (end - sample.time) / 60000f), size.height * (-it / 127f))
+                    }
+                    if (point != null) {
+                        previous?.let { drawLine(accent, it, point, 2.dp.toPx(), StrokeCap.Round) }
+                        drawCircle(accent, 2.dp.toPx(), point)
+                    }
+                    previous = point
+                }
+            }
+            Text("60 s window   ·   Low ${values.min()}   ·   High ${values.max()} dBm", style = MaterialTheme.typography.bodySmall)
+        } else Text("Waiting for a signal reading from Android.")
+        if (paused) Text("Chart paused. Restart clears the trace.")
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
+        listOf("Wi-Fi standard" to r.standard, "Security" to r.security).forEach { (label, value) ->
+            Row {
+                Text(label, Modifier.weight(1f))
+                Text(value ?: "Unavailable", fontWeight = FontWeight.Medium)
+            }
+        }
+        Text("Stand beside the display. A less negative reading means a stronger signal at this phone.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

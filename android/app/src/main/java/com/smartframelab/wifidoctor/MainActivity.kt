@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -144,8 +145,12 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     var connected by mutableStateOf(false)
     var status by mutableStateOf("Unavailable")
-    var band by mutableStateOf("")
-    var radio by mutableStateOf("")
+    internal var linkRadio by mutableStateOf(Radio(0, null))
+        private set
+    var routeGeneration by mutableIntStateOf(0)
+        private set
+    val band get() = linkRadio.band
+    val radio get() = linkRadio.summary
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) = refresh()
         override fun onLost(network: Network) = refresh()
@@ -197,6 +202,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         val caps = manager.getNetworkCapabilities(active)
         val wifi = active?.takeIf { caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+        if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
             stop()
             cancelService()
@@ -216,6 +222,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo ?: local else local
         ssid=local?.ssid?.takeUnless { it==android.net.wifi.WifiManager.UNKNOWN_SSID }?.trim('"').orEmpty()
         val link = wifi?.let(manager::getLinkProperties)
+        linkRadio = Radio.read(info)
         config = buildList {
             link?.interfaceName?.let { add("Interface · $it") }
             link?.linkAddresses?.forEach { add("IP · $it") }
@@ -224,16 +231,15 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             link?.mtu?.takeIf { it>0 }?.let { add("MTU · $it bytes") }
             if (link!=null && Build.VERSION.SDK_INT>=28) add("Private DNS · "+if(link.isPrivateDnsActive) "Active" else "Off")
             if (link!=null) add("Metered · "+if(manager.isActiveNetworkMetered) "Yes" else "No")
-            info?.linkSpeed?.takeIf { it>0 }?.let { add("Wi-Fi link rate · $it Mbps") }
+            linkRadio.standard?.let { add("Standard · $it") }
+            linkRadio.security?.let { add("Security · $it") }
+            linkRadio.tx?.let { add("Transmit link · $it Mbps") }
+            linkRadio.rx?.let { add("Receive link · $it Mbps") }
+            if (linkRadio.tx == null && linkRadio.rx == null) {
+                info?.linkSpeed?.takeIf { it > 0 }?.let { add("Wi-Fi link rate · $it Mbps") }
+            }
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN on current route")
         }
-        band = when (info?.frequency ?: 0) {
-            in 2400..2500 -> "2.4 GHz"
-            in 4900..5895 -> "5 GHz"
-            in 5925..7125 -> "6 GHz"
-            else -> ""
-        }
-        radio = listOfNotNull(info?.frequency?.takeIf { it > 0 }?.let { "$it MHz" },
-            info?.rssi?.takeIf { it in -126..-1 }?.let { "$it dBm" }).joinToString(" · ")
     }
     fun stop() {
         job?.cancel()
@@ -287,13 +293,13 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             bars.isAppearanceLightNavigationBars = !dark
         }
     }
-    val names = listOf("Check","Devices","Hotspot","Report","Settings")
-    val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Refresh,Icons.Default.List,Icons.Default.Settings)
+    val names = listOf("Check","Devices","Tools","Report","Settings")
+    val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Build,Icons.Default.List,Icons.Default.Settings)
     MaterialTheme(colorScheme=colors) {
         Scaffold(bottomBar={
             NavigationBar(containerColor=colors.surface) {
                 names.forEachIndexed { i,name ->
-                    NavigationBarItem(d.tab==i,{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1) },
+                    NavigationBarItem(d.tab==i || (i==2 && d.tab==5),{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1) },
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=colors.primary,selectedTextColor=colors.primary,indicatorColor=colors.primary.copy(alpha=.09f)))
                 }
             }
@@ -306,14 +312,19 @@ class Doctor(app: Application) : AndroidViewModel(app) {
                         LabSignature()
                         IconButton({d.tab=4}) { Icon(Icons.Default.Settings,"Open settings") }
                     } else Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(if(d.tab==0) "Wi-Fi Doctor" else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                        if (d.tab == 5) {
+                            androidx.activity.compose.BackHandler { d.tab = 2 }
+                            IconButton({d.tab=2}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"Back to tools") }
+                        }
+                        Text(if(d.tab==5) "Hotspot" else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                         if(d.tab==4) ThemeMenu(d)
                     }
                     val context = LocalContext.current
                     when(d.tab) {
                         0 -> Check(d)
                         1 -> Devices(d)
-                        2 -> Hotspot(d)
+                        2 -> Tools(d)
+                        5 -> Hotspot(d)
                         3 -> {
                             Panel {
                                 Heading(d.model?.getString("name") ?: "Display delivery")
@@ -346,7 +357,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     }
 }
 
-@Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
+@Composable internal fun Panel(content:@Composable ColumnScope.()->Unit) {
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
     }
@@ -394,7 +405,7 @@ private fun openLink(context: Context, url: String) {
     TextButton({ openLink(context, url) }) { Text("$text ↗") }
 }
 
-@Composable private fun QuickTool(title:String,icon:Int,open:()->Unit) {
+@Composable internal fun QuickTool(title:String,icon:Int,open:()->Unit) {
     Surface(onClick=open,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Icon(androidx.compose.ui.res.painterResource(icon),null,Modifier.size(25.dp),tint=MaterialTheme.colorScheme.primary)
@@ -439,7 +450,7 @@ private fun openLink(context: Context, url: String) {
         }
     }
     if(d.hosting && !d.connected) {
-        Button({d.tab=2},Modifier.fillMaxWidth()) {Text("Record hotspot delivery")}
+        Button({d.tab=5},Modifier.fillMaxWidth()) {Text("Record hotspot delivery")}
     }
     if (!d.hosting || d.connected) Panel {
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -480,7 +491,7 @@ private fun openLink(context: Context, url: String) {
     }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool("Nearby Devices",R.drawable.tool_nearby,open) } }
-        Box(Modifier.weight(1f)) { QuickTool("Hotspot",R.drawable.tool_hotspot){d.tab=2} }
+        Box(Modifier.weight(1f)) { QuickTool("Hotspot",R.drawable.tool_hotspot){d.tab=5} }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f)) { QuickTool("API test",R.drawable.tool_api){sheet="Service"} }
@@ -489,14 +500,19 @@ private fun openLink(context: Context, url: String) {
     if(d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) { Heading("Last check  ›"); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
     }
-    if(sheet.isNotEmpty()) ModalBottomSheet(onDismissRequest={sheet=""},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface) {
+    if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun ToolSheet(d: Doctor, sheet: String, dismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest=dismiss,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(bottom=20.dp)) {
             when(sheet) {
                 "Network" -> CurrentWifi(d)
                 "Requests" -> Requests(d)
                 else -> ServiceCheck(d)
             }
-            TextButton({sheet=""},Modifier.align(Alignment.End).padding(end=16.dp)){Text("Done")}
+            TextButton(dismiss,Modifier.align(Alignment.End).padding(end=16.dp)){Text("Done")}
         }
     }
 }
@@ -624,7 +640,7 @@ private fun JSONObject.bands() = when(getString("band")) {
                         if(d.index!=i) d.clearComparison()
                         d.index=i
                         d.query=""
-                        d.tab=2
+                        d.tab=5
                     },supportingContent={ Text(device.bands()) }, trailingContent={ if(d.index==i) Icon(Icons.Default.Check,null) })
                 }
             }
@@ -749,7 +765,7 @@ private fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading("GitHub · Source & license")
-                Text("v0.3.0 · Dec 20, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.4.0-dev · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {

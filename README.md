@@ -14,7 +14,7 @@
 
 *Wi-Fi Doctor 0.3.0 on Android and iOS. Select an image to enlarge it.*
 
-**Version 0.3.0** · Android 8+ · iOS 17+
+**Public preview 0.3.0** · Android 8+ · iOS 17+
 
 [Download the signed Android APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest) · [Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
 
@@ -28,7 +28,7 @@ In **Devices**, tap or slide along the alphabetical index to jump to a brand. Se
 
 1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
 2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
-3. In **Hotspot**, try home Wi-Fi, a protected cellular hotspot, then home Wi-Fi again. Keep the display in one place. Send a new item each time. With a second phone providing the hotspot, you can join each network and run an optional phone check.
+3. In **Hotspot** (under **Tools** on Android 0.4), try home Wi-Fi, a protected cellular hotspot, then home Wi-Fi again. Keep the display in one place. Send a new item each time. With a second phone providing the hotspot, you can join each network and run an optional phone check.
    - If this phone provides the hotspot, select **This phone hosts the hotspot**. Record delivery on the display directly. No Wi-Fi probe or Nearby Devices search is needed. Mobile data charges may apply.
    - Changing the hotspot source clears its previous result. Changing the router or display clears all three stages.
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
@@ -154,16 +154,36 @@ The optional Python 3 check compares a local website build with the model index,
 
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
-| Milestone | Progress | What remains |
+### Android 0.4.0 development preview
+
+<img src="docs/screenshots/android-tools.webp" width="265" alt="Tools showing Android emulator signal at −50 dBm on channel 6">
+
+*Android emulator with a simulated access point.*
+
+Open **Tools** beside the display. Watch the phone’s signal for a minute, tap **Pause**, then move closer to the router and tap **Restart**. A change from −75 to −55 dBm means the phone sees a stronger signal. Try delivering another photo at each location to see whether the display benefits too.
+
+The chart samples Android’s latest reading every two seconds while the page is in the foreground. Android may repeat cached readings. Missing readings leave gaps. Leaving the page, restarting the trace or changing networks clears the window. The chart stays in memory and contains only elapsed time and signal strength.
+
+**Network details** shows the frequency, channel, Wi-Fi generation, security mode and transmit/receive link rates where Android provides them. Link rates describe the wireless connection to the access point. Internet speeds can be much lower. A missing field tells you nothing about the display’s capabilities.
+
+### Development sequence
+
+Android leads the diagnostic work. The native iOS app keeps its own navigation and adds checks where iOS provides the relevant data. The tools work without vendor SDKs, device debugging access or router credentials.
+
+| Version | Progress | What you can check |
 | --- | --- | --- |
-| 0.1 Native preview | **Complete** · Five tabs, model lookup, phone check, hotspot comparison, share preview and appearance settings | Available on both platforms |
-| 0.2 Reliable results | **In progress** · Native tests cover mixed replies and error handling. iOS now shows current network settings and per-request measurements. Android checks covered offline start, interruption, report clearing and retry. | Confirm network switching on physical iOS and Android devices and try a real captive portal. |
-| 0.2 Nearby Devices | **Implemented** · Native screens, separate service status, countdown, interruption handling and retry. Start, stop, retry and automatic finish checked on both platforms. | Verify iPhone permission denial and recovery, discover a real receiver, then repeat on guest Wi-Fi. |
-| 0.3 Field checks | **In progress** · Each stage keeps its own last completed phone check. When the phone supplies the hotspot, only the display result is recorded for that stage. | Try guest Wi-Fi, dual-band routers, VPN and a second phone with real calendars and frames. Confirm a new event or photo arrives after switching back. |
-| 0.4 Accessibility and languages | **In progress** · Nearby Devices includes accessible status headings and a scrollable layout. | Walk all five tabs with VoiceOver and TalkBack. Check large text, contrast, reduced motion, compact screens and translated labels. |
-| 0.5 Website details | **In progress** · Native sheets and the slim index are implemented. The local web build matches the index. Android supports retry and browser fallback. | Verify live model matching, router selection and source links on both platforms after the website update |
-| 0.6 Public release readiness | **In progress** · Includes the license, third-party notices, app icons and Android release instructions. | Complete the data rights review, security policy and clean-checkout CI builds |
-| 1.0 Release candidate | **Planned** | Run physical-device regression tests, complete privacy disclosures and review distribution and release notes |
+| 0.1–0.3 | Public preview | Model lookup, phone requests, nearby AirPlay and Cast services, hotspot comparison, reports and appearance settings. |
+| 0.4.0 | Android development build | Tools tab, live 60-second phone signal chart, channel, standard, security and link rates. |
+| 0.4.1 | Planned | With permission, group nearby Wi-Fi results by network name and compare bands, channels and security. Show result age and handle incomplete or stale scans. |
+| 0.4.2 | Planned | Separate DNS, TCP connection, TLS handshake and HTTP timings for a selected service. Flag reused connections and skipped stages. |
+| 0.5 | Planned | Compare observed Wi-Fi settings with a model’s published capabilities. Mark unknowns and distinguish estimates from a successful connection. |
+| 0.5.1 | Planned | Compare signal at two display locations and record delivery at each spot. |
+| 0.6 | Planned | Offer a user-initiated check for publicly advertised Bluetooth LE services. |
+| 0.6.1 | Planned | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
+| 0.7 | Planned | Compare saved sessions and preview a redacted export. |
+| 0.8 | Planned | Localize the interface and check TalkBack, VoiceOver, large text, contrast and reduced motion. |
+| 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
+| 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
 Address sweeps, port scans, remote control, background monitoring and telemetry are outside this roadmap.
 
