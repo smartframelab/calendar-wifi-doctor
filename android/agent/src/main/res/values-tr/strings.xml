@@ -1,0 +1,30 @@
+<resources>
+    <string name="system">Sistem dili</string>
+    <string name="title">Bu ekranı kontrol et</string>
+    <string name="description">Ekran SmartFrameLab’e üç HTTPS isteği gönderir. Kodda ağ adı, saat dilimi ve boş alan yer almaz.</string>
+    <string name="start">Kontrolü başlat</string>
+    <string name="stop">Durdur</string>
+    <string name="clear">Sonucu temizle</string>
+    <string name="rerun">Yeniden kontrol et</string>
+    <string name="info">Bu ekranda</string>
+    <string name="network">Bağlantı</string>
+    <string name="unknown">Kullanılamıyor</string>
+    <string name="other">Diğer / VPN</string>
+    <string name="ethernet">Ethernet</string>
+    <string name="band">Wi-Fi bandı</string>
+    <string name="signal">Sinyal</string>
+    <string name="zone">Saat dilimi</string>
+    <string name="space">Boş alan</string>
+    <string name="progress">Tamamlanan istekler</string>
+    <string name="offline">Ekranı bir ağa bağlayıp yeniden deneyin.</string>
+    <string name="changed">Bağlantı değişti. Kontrolü yeniden başlatın.</string>
+    <string name="problem">Kontrol durdu. Tekrar deneyin.</string>
+    <string name="expired">Kodun süresi doldu. Yeniden kontrol edin.</string>
+    <string name="success">Doğrulanan yanıtlar</string>
+    <string name="partial">Wi-Fi giriş sayfasını kontrol edin veya başka bir siteyi deneyin. SmartFrameLab de erişilemiyor olabilir.</string>
+    <string name="clock">Cihaz saati sunucudan iki dakikadan fazla farklı. Otomatik tarih ve saati kontrol edin.</string>
+    <string name="handoff">Telefonunuzda Wi-Fi Doctor ile kodu tarayın veya girin.</string>
+    <string name="remaining">Kalan süre</string>
+    <string name="qr">Yerel sonuç kodu</string>
+    <string name="privacy">Kod, yanıt sayısını, ortanca süreyi, saat kontrolünü ve bağlantı ayrıntılarını içerir. On dakika sonra veya ekrandan çıkınca silinir.</string>
+</resources>

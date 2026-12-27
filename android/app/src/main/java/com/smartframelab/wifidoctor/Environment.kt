@@ -133,6 +133,12 @@ internal fun Environment(d: Doctor, close: () -> Unit) {
         FilledTonalButton({ choosing = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(model?.let { it.getString("name") + " · " + it.bands() } ?: tr("Compare a display"))
         }
+        if(model!=null && model!==d.model) {
+            TextButton({
+                val selected=(0 until d.devices.length()).firstOrNull { d.devices.getJSONObject(it) === model }
+                if(selected!=null) { d.resetDiagnosis(); d.index=selected }
+            }) { Text(tr("Use this display and clear earlier results")) }
+        }
         if (choosing) ModelPicker(d.devices, { choosing = false }) {
             model = it
             choosing = false

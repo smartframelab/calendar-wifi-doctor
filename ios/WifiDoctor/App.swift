@@ -1,7 +1,10 @@
 import Charts
+import EventKitUI
+import UniformTypeIdentifiers
 import CoreLocation
 import Network
 import NetworkExtension
+import PhotosUI
 import SwiftUI
 import WebKit
 
@@ -79,6 +82,11 @@ struct Home: View {
   @State private var detail: Detail?
   @State private var nearby = false
   @State private var router = 0
+  @State private var deliveryTask = DeliveryTask.event
+  @State private var trial = CalendarTrial()
+  @State private var fileSummary: CalendarFileSummary?
+  @State private var importedCheck: DisplayReceipt?
+  @State private var receiptHistory = ReceiptHistory()
   @State private var answers = [0, 0, 0]
   let data = Catalog.current
   var web: URL {
@@ -91,9 +99,17 @@ struct Home: View {
     }
     return parts.url!
   }
+  private var activated: Bool { deliveryTask.activated(answers) }
+  private var stages: [Int] { deliveryTask.stages(hosting: doctor.hosting, answers: answers) }
   var advice: String {
-    doctor.hosting && answers[1] == 0
-      ? tr("Send a photo over the hotspot. Record whether it arrives on the display.")
+    if deliveryTask == .activation {
+      if activated {
+        return tr("Activation succeeded. Keep the display paired. Choose an event or photo to test delivery.")
+      }
+      return tr("Record the setup error. Do not reset an activated display to repeat this test.")
+    }
+    return doctor.hosting && answers[1] == 0
+      ? tr("Check the display over the hotspot. Record only the selected task.")
       : tr(data.results[answers.map(String.init).joined()]!)
   }
   var report: String {
@@ -102,15 +118,17 @@ struct Home: View {
       ? tr("Hotspot on this phone · hotspot probe skipped")
       : doctor.snapshots.isEmpty
         ? tr("Current phone check:") + " " + doctor.summary : tr("Network labels chosen manually")
-    var lines = ["Digital Calendar & Frame Wi-Fi Doctor", model?.name ?? tr("Display unspecified"), note]
-    for i in data.stages.indices {
+    var lines = ["Digital Calendar & Frame Wi-Fi Doctor", deliveryTask.label, note]
+    for i in stages {
       lines.append(
-        ProbeResult.reportLine(tr(data.stages[i].name), tr(data.outcomes[answers[i]]), doctor.snapshots[i]))
+        ProbeResult.reportLine(tr(data.stages[i].name), tr(data.outcomes[answers[i]]), doctor.snapshots[i]?.summary))
     }
-    return (lines + [advice, web.absoluteString]).joined(separator: "\n\n")
+    if let importedCheck { lines.append(importedCheck.summary) }
+    return (lines + [advice, "https://smartframelab.com/tools/wifi-compatibility/"]).joined(separator: "\n\n")
   }
   private func clearComparison() {
     doctor.clearComparison()
+    importedCheck = nil
     answers = [0, 0, 0]
   }
   var body: some View {
@@ -123,23 +141,36 @@ struct Home: View {
       page(tr("Report")) {
         VStack(alignment: .leading, spacing: 12) {
           Label(model?.name ?? tr("Display delivery"), systemImage: "display").font(.headline)
+          Text(deliveryTask.label).font(.subheadline)
           Text(advice)
           if doctor.hosting { Text(tr("Hotspot on this phone · probe skipped")).foregroundStyle(.tint) }
         }.panel()
         VStack(alignment: .leading, spacing: 16) {
-          ForEach(data.stages.indices, id: \.self) { i in
+          ForEach(stages, id: \.self) { i in
             LabeledContent(
               tr(data.stages[i].name),
               value: answers[i] == 0 ? tr("Display untested") : tr(data.outcomes[answers[i]]))
-            if let sample = doctor.snapshots[i] { Text(tr("Phone ·") + " " + sample).font(.footnote) }
+            if let sample = doctor.snapshots[i] { Text(tr("Phone ·") + " " + sample.local).font(.footnote) }
           }
-          DisclosureGroup(tr("Preview shared text")) { CopyResult(value: report) }
+          if let importedCheck {
+            Text(importedCheck.summary).font(.subheadline)
+            Button(tr("Remove display result"), role: .destructive) { self.importedCheck = nil }
+          }
+          if !doctor.running { ReportPreview(text: report) }
         }.panel()
-        if !doctor.running {
-          ShareLink(item: report) {
-            Label(tr("Share report"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-          }
-          .buttonStyle(.borderedProminent).controlSize(.large)
+        if let summary = trial.summary {
+          VStack(alignment: .leading, spacing: 10) {
+            Label(tr("Calendar sync test"), systemImage: "calendar.badge.clock").font(.headline)
+            Text(trial.advice)
+            ReportPreview(text: summary)
+          }.panel()
+        }
+        if let fileSummary {
+          VStack(alignment: .leading, spacing: 10) {
+            Label(tr("ICS file check"), systemImage: "doc.text.magnifyingglass").font(.headline)
+            ReportPreview(text: fileSummary.summary)
+            Button(tr("Clear ICS results"), role: .destructive) { self.fileSummary = nil }
+          }.panel()
         }
         if save && !last.isEmpty {
           Text(tr("Recent phone checks")).font(.headline)
@@ -195,6 +226,9 @@ struct Home: View {
     case network = "Network details"
     case requests = "Request details"
     case service = "API test"
+    case display = "Display check"
+    case calendar = "Calendar sync test"
+    case file = "ICS file check"
     var id: String { rawValue }
   }
   @State private var activeTool: Tool?
@@ -254,10 +288,14 @@ struct Home: View {
         repeating: GridItem(.flexible(), spacing: 12), count: typeSize >= .xxLarge ? 1 : 2),
       spacing: 12
     ) {
+      quickTool(tr("Display check"), "qrcode") { activeTool = .display }
+      quickTool(tr("Calendar sync test"), "calendar.badge.clock") { activeTool = .calendar }
+      quickTool(tr("ICS file check"), "doc.text.magnifyingglass") { activeTool = .file }
       quickTool(tr("Nearby Devices"), "dot.radiowaves.left.and.right") { nearby = true }
       quickTool(tr("Hotspot"), "personalhotspot") { tab = 2 }
       quickTool(tr("API test"), "chevron.left.forwardslash.chevron.right") { activeTool = .service }
       quickTool(tr("Network details"), "slider.horizontal.3") { activeTool = .network }
+      quickTool(tr("Report"), "doc.text") { tab = 3 }
     }
   }
   private var gauge: some View {
@@ -382,6 +420,9 @@ struct Home: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 12) {
               switch tool {
+              case .display: DisplayImportView(result: $importedCheck, history: $receiptHistory)
+              case .calendar: CalendarTrialView(trial: $trial)
+              case .file: CalendarFileView(summary: $fileSummary)
               case .network:
                 if let path = doctor.path {
                   CurrentNetwork(path: path, wifi: doctor.wifi)
@@ -474,7 +515,11 @@ struct Home: View {
                 }, id: \.name
               ) { item in
                 Button {
-                  if model?.name != item.name { clearComparison() }
+                  if model?.name != item.name {
+                    clearComparison()
+                    trial = CalendarTrial()
+                    fileSummary = nil
+                  }
                   model = item
                   search = ""
                   tab = 2
@@ -520,13 +565,21 @@ struct Home: View {
   var hotspot: some View {
     Group {
       VStack(alignment: .leading, spacing: 10) {
+        Picker(tr("Test task"), selection: $deliveryTask) {
+          ForEach(DeliveryTask.allCases, id: \.self) { item in Text(item.label).tag(item) }
+        }.disabled(doctor.running).onChange(of: deliveryTask) { clearComparison() }
+        Text(tr("Use the same task and account throughout. Changing the task clears these results."))
+          .font(.footnote).foregroundStyle(.secondary)
+        if !activated { Text(deliveryTask.instruction).font(.subheadline) }
         Toggle(tr("This phone hosts the hotspot"), isOn: $doctor.hosting)
-          .font(.headline).disabled(doctor.running).onChange(of: doctor.hosting) { answers[1] = 0 }
-        Text(
-          doctor.hosting
-            ? tr("Connect the display to your hotspot. Send a photo or event and record the result. Mobile data may apply.")
-            : tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional.")
-        ).font(.subheadline).foregroundStyle(.secondary)
+          .font(.headline).disabled(doctor.running || activated).onChange(of: doctor.hosting) { clearComparison() }
+        if !activated {
+          Text(
+            doctor.hosting
+              ? tr("Join the display to this hotspot. Mobile data may apply.")
+              : tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional.")
+          ).font(.subheadline).foregroundStyle(.secondary)
+        }
       }.panel()
       VStack(alignment: .leading, spacing: 12) {
         Button(model?.name ?? tr("Choose your display")) { tab = 1 }
@@ -545,16 +598,24 @@ struct Home: View {
           }
         }
       }.panel()
-      ForEach(doctor.hosting ? [1, 0, 2] : [0, 1, 2], id: \.self) { i in
+      ForEach(stages, id: \.self) { i in
         VStack(alignment: .leading, spacing: 8) {
           Text(tr(data.stages[i].name)).font(.title3.bold())
+          if deliveryTask == .activation && !activated {
+            Text(tr("Record the setup error. Do not reset an activated display to repeat this test."))
+              .font(.footnote).foregroundStyle(.secondary)
+          }
           if doctor.hosting && i == 1 {
             Label(tr("Phone check skipped"), systemImage: "personalhotspot").foregroundStyle(.tint)
           } else {
-            DisclosureGroup(tr("How to test")) { Text(tr(data.stages[i].tip)).font(.subheadline) }
+            if deliveryTask != .activation {
+              DisclosureGroup(tr("How to test")) {
+                Text(i == 0 ? deliveryTask.instruction : tr(data.stages[i].tip)).font(.subheadline)
+              }
+            }
             let active = doctor.testingStep == i
             let saved = doctor.snapshots[i]
-            if active || doctor.wifi {
+            if !activated && (active || doctor.wifi) {
               Button {
                 if active { doctor.stop() } else { doctor.start(step: i) }
               } label: {
@@ -566,11 +627,11 @@ struct Home: View {
               }.buttonStyle(.borderedProminent).disabled(
                 !active && (doctor.running || !doctor.wifi))
             }
-            if let saved { Text(tr("Last completed ·") + " " + saved).font(.subheadline) }
+            if let saved { Text(tr("Last completed ·") + " " + saved.local).font(.subheadline) }
           }
-          Picker(tr("Display delivery"), selection: $answers[i]) {
+          Picker(deliveryTask.label, selection: $answers[i]) {
             ForEach(data.outcomes.indices, id: \.self) { Text(tr(data.outcomes[$0])) }
-          }
+          }.disabled(activated || doctor.running)
         }.panel()
       }
       Text(advice).font(.headline).panel()
@@ -615,7 +676,7 @@ struct Home: View {
                 Image("GitHubMark").resizable().frame(width: 32, height: 32)
                 VStack(alignment: .leading) {
                   Text(tr("GitHub · Source & license")).font(.headline)
-                  Text("v0.8.0 · Dec 21, 2026").font(.caption)
+                  Text("v0.9.6-dev · Dec 27, 2026").font(.caption)
                 }
               }
               HStack {
@@ -879,6 +940,10 @@ private struct InterfaceInfo {
     security = ""
     guard active else { return }
     #if !targetEnvironment(simulator)
+      if manager == nil {
+        manager = CLLocationManager()
+        manager?.delegate = self
+      }
       if let manager {
         permissionNeeded =
           [.restricted, .denied].contains(manager.authorizationStatus)
@@ -1000,12 +1065,10 @@ private struct CurrentNetwork: View {
       #else
         if wifi {
           if !access.ssid.isEmpty {
-            LabeledContent("Network", value: access.ssid)
+            LabeledContent(tr("Network"), value: access.ssid)
             LabeledContent(tr("Security"), value: tr(access.security))
           } else {
-            Text(
-              "iOS may require precise location access to show the network name and security. The app never requests coordinates."
-            )
+            Text(tr("iOS may require precise location access to show the network name and security. The app never requests coordinates."))
             .font(.footnote).foregroundStyle(.secondary)
             if access.permissionNeeded {
               Link(
@@ -1219,5 +1282,267 @@ struct NearbyView: View {
     .onDisappear { browser.stop(.ready) }
     .onChange(of: doctor.path) { if browser.outcome != .ready { browser.stop(.changed) } }
     .onChange(of: phase) { if phase == .background { browser.stop(.ready) } }
+  }
+}
+
+private struct ReportPreview: View {
+  let text: String
+  var body: some View {
+    DisclosureGroup(tr("Preview shared text")) {
+      VStack(alignment: .leading, spacing: 14) {
+        CopyResult(value: text)
+        ShareLink(item: text) {
+          Label(tr("Share report"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+        }.buttonStyle(.borderedProminent).controlSize(.large)
+      }.padding(.top, 12)
+    }
+  }
+}
+
+// iOS 17 presents the editor out of process. The app does not ask for event
+// store access or look up the saved event.
+private struct TrialEditor: UIViewControllerRepresentable {
+  let marker: String
+  let finished: (Bool) -> Void
+
+  final class Delegate: NSObject, EKEventEditViewDelegate {
+    let finished: (Bool) -> Void
+    init(_ finished: @escaping (Bool) -> Void) { self.finished = finished }
+    func eventEditViewController(_ controller: EKEventEditViewController,
+                                 didCompleteWith action: EKEventEditViewAction) {
+      finished(action == .saved)
+    }
+  }
+  func makeCoordinator() -> Delegate { Delegate(finished) }
+  func makeUIViewController(context: Context) -> EKEventEditViewController {
+    let controller = EKEventEditViewController()
+    let store = EKEventStore()
+    let event = EKEvent(eventStore: store)
+    event.title = marker
+    event.startDate = Date.now.addingTimeInterval(3600)
+    event.endDate = event.startDate.addingTimeInterval(900)
+    event.availability = .free
+    controller.eventStore = store
+    controller.event = event
+    controller.editViewDelegate = context.coordinator
+    return controller
+  }
+  func updateUIViewController(_ controller: EKEventEditViewController, context: Context) {}
+}
+
+private struct CalendarTrialView: View {
+  @Binding var trial: CalendarTrial
+  @State private var editing = false
+  @State private var confirmClear = false
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: 12) {
+        Picker(tr("Connection type"), selection: $trial.mode) {
+          ForEach(TrialMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
+        }.disabled(trial.active)
+        if trial.mode == .readOnly {
+          Text(tr("Follow one existing event. Do not edit it.")).font(.subheadline)
+        } else {
+          CopyResult(value: trial.marker)
+          Text(tr("Choose your own synced calendar, keep the code and remove alerts. Do not invite anyone."))
+            .font(.subheadline)
+        }
+        if !trial.active {
+          if trial.mode != .readOnly {
+            Button(tr("Create test event")) { editing = true }
+              .buttonStyle(.borderedProminent)
+          }
+          Button(trial.mode == .readOnly ? tr("Start observation") : tr("I created it manually")) {
+            trial.begin()
+          }
+        }
+      }.panel()
+      if trial.active {
+        Text(tr("Manual observations · seconds since start")).font(.footnote).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(trial.steps, id: \.self) { step in
+            if trial.available(step) {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(step.label).font(.headline)
+                switch step {
+                case .move:
+                  Text(tr("Move the test event 15 minutes later at the source. Change only this occurrence."))
+                case .writeBack:
+                  Text(tr("Edit the test event on the display and check the original calendar."))
+                case .remove:
+                  Text(tr("Remove only the test event at the source. Check both calendars."))
+                case .companion: Text(tr("Skip if unavailable."))
+                case .source, .screen: EmptyView()
+                }
+                HStack {
+                  Picker(step.label, selection: Binding(
+                    get: { trial.answers[step] ?? .untested },
+                    set: { trial.record($0, at: step) })) {
+                    ForEach(CalendarObservation.allCases, id: \.self) { value in
+                      Text(value.label).tag(value)
+                    }
+                  }.labelsHidden()
+                  if let seconds = trial.elapsed[step] {
+                    Text("\(seconds) s").monospacedDigit().foregroundStyle(.secondary)
+                  }
+                }
+              }.font(.subheadline)
+            }
+          }
+        }.panel()
+        Text(trial.advice).font(.subheadline.weight(.medium))
+        if trial.needsCleanup {
+          Label(tr("Remove the test event before changing devices or leaving the app."), systemImage: "calendar.badge.minus")
+            .font(.footnote)
+        }
+        if let summary = trial.summary { ReportPreview(text: summary).panel() }
+        Button(tr("Clear observations"), role: .destructive) { confirmClear = true }
+          .confirmationDialog(tr("This clears local results only. It cannot delete events."), isPresented: $confirmClear,
+                              titleVisibility: .visible) {
+            Button(tr("Clear observations"), role: .destructive) { trial = CalendarTrial() }
+          }
+      }
+    }.sheet(isPresented: $editing) {
+      TrialEditor(marker: trial.marker) { saved in
+        editing = false
+        if saved { trial.begin() }
+      }
+    }
+  }
+}
+
+private struct CalendarFileView: View {
+  @State private var picker = false
+  @State private var loading = false
+  @State private var failed = false
+  @Binding var summary: CalendarFileSummary?
+  @State private var loader: Task<Void, Never>?
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(tr("Local preview only. No calendar import or subscription. UTF-8, up to 1 MB."))
+        .font(.subheadline)
+      Button(tr("Choose an ICS file")) { picker = true }.buttonStyle(.borderedProminent)
+        .disabled(loading)
+      if loading { ProgressView() }
+      if failed { Text(tr("Cannot read this calendar. Check the format and size.")) }
+      if let summary {
+        VStack(spacing: 12) {
+          ForEach(summary.counts, id: \.0) { label, count in
+            LabeledContent(label, value: String(count))
+          }
+        }.monospacedDigit().panel()
+        Text(tr("Floating times and exceptions can be valid. Check the original calendar before editing."))
+          .font(.footnote)
+        ReportPreview(text: summary.summary)
+        Button(tr("Clear ICS results")) { self.summary = nil }
+      }
+    }.fileImporter(isPresented: $picker, allowedContentTypes: [UTType(filenameExtension: "ics") ?? .data]) {
+      selection in
+      failed = false
+      summary = nil
+      guard let url = try? selection.get(), url.isFileURL else { failed = true; return }
+      loading = true
+      loader = Task {
+        let result = await Task.detached(priority: .userInitiated) { () -> CalendarFileSummary? in
+          let scoped = url.startAccessingSecurityScopedResource()
+          defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+          guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+          defer { try? file.close() }
+          guard let data = try? file.read(upToCount: CalendarFileSummary.maxBytes + 1) else { return nil }
+          return CalendarFileSummary.parse(data)
+        }.value
+        guard !Task.isCancelled else { return }
+        loading = false
+        failed = result == nil
+        summary = result
+      }
+    }.onDisappear { loader?.cancel() }
+  }
+}
+
+private struct DisplayImportView: View {
+  @Binding var result: DisplayReceipt?
+  @Binding var history: ReceiptHistory
+  @State private var selection: PhotosPickerItem?
+  @State private var preview: DisplayReceipt?
+  @State private var invalid = false
+  @State private var input = ""
+
+  private func review(_ value: DisplayReceipt?) {
+    input = ""
+    preview = value
+    invalid = value == nil
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(tr("Run the check on the display. Paste its SFL1 code or choose a photo of one QR code within 10 minutes."))
+      Text(tr("The QR code is read locally. A code cannot prove which display sent it."))
+        .font(.footnote).foregroundStyle(.secondary)
+      if let preview {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(tr("Review display result")).font(.headline)
+          Text(preview.summary).monospacedDigit()
+          if preview.transport != "U" {
+            LabeledContent(tr("Connection type"), value: preview.link)
+          }
+          if preview.band > 0 {
+            LabeledContent(tr("Display band"), value: preview.band == 24 ? "2.4 GHz" : "\(preview.band) GHz")
+          }
+          if preview.strength > 0 { LabeledContent(tr("Signal"), value: "−\(preview.strength) dBm") }
+          Text(preview.verified > 0
+               ? tr("Check a new event or photo on the display separately.")
+               : tr("Try another site on the display before changing Wi-Fi."))
+            .foregroundStyle(.secondary)
+          if preview.clock == 2 { Text(tr("Check automatic time on the display.")) }
+          Text(tr("Confirm only your own result. The report omits the image, code, time and radio details."))
+            .font(.footnote).foregroundStyle(.secondary)
+          Button {
+            guard history.accept(preview) else { review(nil); return }
+            result = preview
+            self.preview = nil
+          } label: {
+            Text(result == nil ? tr("Add to report") : tr("Replace display result"))
+              .frame(maxWidth: .infinity)
+          }.buttonStyle(.borderedProminent).controlSize(.large)
+          Button(tr("Cancel")) { self.preview = nil }
+        }
+      } else {
+        if selection == nil {
+          TextField(tr("Paste SFL1 code"), text: $input)
+            .autocorrectionDisabled().textInputAutocapitalization(.never)
+            .textFieldStyle(.roundedBorder)
+            .onChange(of: input) {
+              if input.utf16.prefix(91).count > 90 { review(nil) }
+            }
+            .onSubmit { review(DisplayReceipt.parse(input)) }
+          Button(tr("Review display result")) { review(DisplayReceipt.parse(input)) }
+            .buttonStyle(.borderedProminent).disabled(input.isEmpty)
+          PhotosPicker(selection: $selection, matching: .images) {
+            Label(tr("Choose QR photo"), systemImage: "photo")
+          }.frame(minHeight: 44)
+        } else {
+          ProgressView()
+        }
+        if invalid {
+          Text(tr("Missing, expired or already used code. Run a new check on the display."))
+            .foregroundStyle(.tint)
+        }
+        if let result {
+          Text(tr("Included in report")).font(.headline)
+          Text(result.summary).font(.subheadline)
+          Button(tr("Remove display result"), role: .destructive) { self.result = nil }
+        }
+      }
+    }
+    .task(id: selection) {
+      guard let selection else { return }
+      let value: DisplayReceipt?
+      if let data = try? await selection.loadTransferable(type: Data.self), !Task.isCancelled {
+        value = await Task.detached(priority: .userInitiated) { DisplayReceipt.fromImage(data) }.value
+      } else { value = nil }
+      guard !Task.isCancelled else { return }
+      self.selection = nil
+      review(value)
+    }
   }
 }

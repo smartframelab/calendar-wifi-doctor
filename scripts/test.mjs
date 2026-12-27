@@ -12,6 +12,11 @@ for (const a of outcomes.keys()) for (const b of outcomes.keys()) for (const c o
   const result = results[[a,b,c].join('')];
   assert.ok(result?.length);
   assert.doesNotMatch(result, /browser/i);
+  const expected = !a ? /Start with home Wi-Fi/ : !b ? /same task on a cellular hotspot/ :
+    !c ? /Switch back to home Wi-Fi/ : c === 3 ? /still drops out/ :
+    c === 1 ? (a === 1 ? /Both home checks worked/ : /Home delivery recovered/) :
+    b === 1 ? /hotspot worked and the home retry failed/ : /Neither route worked reliably/;
+  assert.match(result, expected, 'delivery outcome ' + [a,b,c].join(''));
 }
 assert.match(results['212'], /hotspot worked.*home retry failed/i);
 assert.match(results['211'], /home delivery recovered/i);

@@ -112,6 +112,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Android · ZXing Core 3.5.3 by the ZXing authors
+https://github.com/zxing/zxing
+
 Android · OkHttp and Okio by Square, Inc.
 https://github.com/square/okhttp
 https://github.com/square/okio

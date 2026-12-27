@@ -20,6 +20,16 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun Tools(d: Doctor) {
     var sheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    Panel {
+        Text(tr("Calendar and display"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        Button({ sheet="Calendar" },Modifier.fillMaxWidth()) { Text(tr("Calendar sync test")) }
+        FilledTonalButton({ sheet="ICS" },Modifier.fillMaxWidth()) { Text(tr("Check an ICS file")) }
+        FilledTonalButton({ sheet="Receipt" },Modifier.fillMaxWidth()) { Text(tr("Import display result")) }
+        ToolRow {
+            TextButton({ sheet="Health" },Modifier.weight(1f)) { Text(tr("Service status")) }
+            TextButton({ sheet="Stability" },Modifier.weight(1f)) { Text(tr("Connection stability")) }
+        }
+    }
     Button({ sheet = "Display" }, Modifier.fillMaxWidth()) { Text(tr("Read display settings")) }
     ToolRow {
         FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
@@ -35,7 +45,12 @@ internal fun Tools(d: Doctor) {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
         Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"), R.drawable.tool_nearby, open) } }
     }
-    if (sheet == "Display") DisplayReader { sheet = "" }
+    if (sheet == "Calendar") CalendarTrial(d) { sheet="" }
+    else if (sheet == "ICS") IcsReader(d) { sheet="" }
+    else if (sheet == "Receipt") ReceiptReader(d) { sheet="" }
+    else if (sheet == "Health") ServiceHealth(d) { sheet="" }
+    else if (sheet == "Stability") Stability(d) { sheet="" }
+    else if (sheet == "Display") DisplayReader { sheet = "" }
     else if (sheet == "BLE") BluetoothCheck { sheet = "" }
     else if (sheet == "Placement") Placement(d) { sheet = "" }
     else if (sheet == "Environment") Environment(d) { sheet = "" }
@@ -46,9 +61,9 @@ internal fun Tools(d: Doctor) {
 private fun SignalPanel(d: Doctor) {
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     val r = d.linkRadio
-    var history by remember(d.routeGeneration, r.mhz) { mutableStateOf(emptyList<Reading>()) }
-    var paused by remember(d.routeGeneration, r.mhz) { mutableStateOf(false) }
-    LaunchedEffect(owner, paused, d.routeGeneration, r.mhz) {
+    var history by remember(d.routeGeneration, d.apGeneration, r.mhz) { mutableStateOf(emptyList<Reading>()) }
+    var paused by remember(d.routeGeneration, d.apGeneration, r.mhz) { mutableStateOf(false) }
+    LaunchedEffect(owner, paused, d.routeGeneration, d.apGeneration, r.mhz) {
         if (paused) return@LaunchedEffect
         owner?.lifecycle?.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             history = emptyList()

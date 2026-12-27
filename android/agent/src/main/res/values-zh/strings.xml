@@ -1,0 +1,30 @@
+<resources>
+    <string name="system">跟随系统</string>
+    <string name="title">检查这台显示屏</string>
+    <string name="description">从这台显示屏向 SmartFrameLab 发出三次 HTTPS 请求。结果码不含网络名称、时区和可用空间。</string>
+    <string name="start">开始检查</string>
+    <string name="stop">停止</string>
+    <string name="clear">清除结果</string>
+    <string name="rerun">重新检查</string>
+    <string name="info">本机信息</string>
+    <string name="network">连接方式</string>
+    <string name="unknown">不可用</string>
+    <string name="other">其他 / VPN</string>
+    <string name="ethernet">有线网络</string>
+    <string name="band">Wi-Fi 频段</string>
+    <string name="signal">信号强度</string>
+    <string name="zone">时区</string>
+    <string name="space">可用空间</string>
+    <string name="progress">已完成请求</string>
+    <string name="offline">请先将显示屏接入网络，再重试。</string>
+    <string name="changed">网络已切换，请重新检查。</string>
+    <string name="problem">检查中断，请重试。</string>
+    <string name="expired">结果码已过期，请重新检查。</string>
+    <string name="success">有效响应</string>
+    <string name="partial">查看 Wi-Fi 登录页或打开其他网站。也可能是 SmartFrameLab 暂时无法访问。</string>
+    <string name="clock">本机与服务器的时间相差超过两分钟，请检查自动日期和时间设置。</string>
+    <string name="handoff">在手机的 Wi-Fi Doctor 中扫描或输入此码。</string>
+    <string name="remaining">剩余时间</string>
+    <string name="qr">本地结果码</string>
+    <string name="privacy">结果码包含有效响应数、耗时中位数、时钟检查和连接信息。十分钟后或离开页面时清除。</string>
+</resources>

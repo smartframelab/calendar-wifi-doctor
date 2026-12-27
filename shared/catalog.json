@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "checked": "December 20, 2026",
+  "checked": "December 21, 2026",
   "devices": [
     {
       "name": "Aura Aspen",
@@ -175,6 +175,10 @@
       "band": "unknown"
     },
     {
+      "name": "DayNest Go and wall displays",
+      "band": "unknown"
+    },
+    {
       "name": "Denver PFF-1018 · 10.1-inch Frameo frame",
       "band": "single"
     },
@@ -295,6 +299,10 @@
       "band": "dual"
     },
     {
+      "name": "KODAK RCF-106P",
+      "band": "dual"
+    },
+    {
       "name": "Kritem 101 · 10.1-inch Scheduler Frame",
       "band": "unknown"
     },
@@ -381,6 +389,10 @@
     {
       "name": "SRI HOME Orca 21.5-inch Digital Calendar",
       "band": "unknown"
+    },
+    {
+      "name": "SwitchBot AI Art Frame 2",
+      "band": "listed24"
     },
     {
       "name": "TABWEE P15 · 15.6-inch Digital Calendar",

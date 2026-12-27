@@ -17,10 +17,10 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 internal data class Spot(
-    val route: Int, val mhz: Int, val median: Double, val count: Int, val delivery: Int = 0
+    val route: Int, val mhz: Int, val median: Double, val count: Int, val delivery: Int = 0, val ap: Int? = null
 ) {
     fun difference(reference: Spot): Double? =
-        if (route == reference.route && mhz == reference.mhz) median - reference.median else null
+        if (route == reference.route && mhz == reference.mhz && ap == reference.ap) median - reference.median else null
 
     companion object {
         fun measure(route: Int, samples: List<Radio>): Spot? {
@@ -58,12 +58,14 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
         d.refresh()
         val route = d.routeGeneration
         val frequency = d.linkRadio.mhz
+        val generation = d.apGeneration
+        val known = d.apKnown
         val samples = mutableListOf<Radio>()
         repeat(6) { i ->
             if (i > 0) delay(2000)
             if (active != target) return@LaunchedEffect
             d.refresh()
-            if (!d.connected || d.routeGeneration != route || d.linkRadio.mhz != frequency) {
+            if (!d.connected || d.routeGeneration != route || d.apGeneration != generation || d.linkRadio.mhz != frequency) {
                 error = "Network or channel changed. Measure again."
                 active = -1
                 return@LaunchedEffect
@@ -73,7 +75,7 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
         }
         val reading = Spot.measure(route, samples)
         if (reading == null) error = "Too few signal readings. Try again."
-        else d.spots[target] = reading
+        else d.spots[target] = reading.copy(ap = generation.takeIf { known })
         active = -1
     }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(true)) {
@@ -92,8 +94,9 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
             if (first != null && second != null) {
                 val delta = second.difference(first)
                 Panel {
-                    if (delta == null) Text(tr("Different networks or channels. Repeat both measurements on the same channel."))
+                    if (delta == null) Text(tr("The route, access point or channel changed. Repeat both measurements."))
                     else {
+                        if(first.ap==null) Text(tr("Access point unknown. The phone may have switched mesh nodes."))
                         val label = when {
                             delta < 0 -> tr("Lower median at the display")
                             delta > 0 -> tr("Higher median at the display")

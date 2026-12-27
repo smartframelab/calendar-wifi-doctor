@@ -1,0 +1,30 @@
+<resources>
+    <string name="system">System language</string>
+    <string name="title">Check this display</string>
+    <string name="description">Run three HTTPS checks to SmartFrameLab from this display. Network name, time zone and free space stay off the code.</string>
+    <string name="start">Run check</string>
+    <string name="stop">Stop</string>
+    <string name="clear">Clear result</string>
+    <string name="rerun">Check again</string>
+    <string name="info">On this display</string>
+    <string name="network">Connection</string>
+    <string name="unknown">Unavailable</string>
+    <string name="other">Other / VPN</string>
+    <string name="ethernet">Ethernet</string>
+    <string name="band">Wi-Fi band</string>
+    <string name="signal">Signal</string>
+    <string name="zone">Time zone</string>
+    <string name="space">Free space</string>
+    <string name="progress">Requests completed</string>
+    <string name="offline">Connect this display to a network and try again.</string>
+    <string name="changed">The connection changed. Run a fresh check.</string>
+    <string name="problem">The check stopped. Try again.</string>
+    <string name="expired">The code expired. Run the check again.</string>
+    <string name="success">Verified replies</string>
+    <string name="partial">Check the Wi-Fi sign-in page or try another website. SmartFrameLab may also be unavailable.</string>
+    <string name="clock">Check automatic date and time. The display clock differs from the server by over two minutes.</string>
+    <string name="handoff">Scan or enter this code in Wi-Fi Doctor on your phone.</string>
+    <string name="remaining">Time left</string>
+    <string name="qr">Local result code</string>
+    <string name="privacy">The code shares verified reply count, median time, clock check and connection details. It clears after ten minutes or when you leave.</string>
+</resources>

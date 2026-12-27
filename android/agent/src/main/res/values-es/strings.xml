@@ -1,0 +1,30 @@
+<resources>
+    <string name="system">Idioma del sistema</string>
+    <string name="title">Comprobar esta pantalla</string>
+    <string name="description">Esta pantalla enviará tres solicitudes HTTPS a SmartFrameLab. El código omite el nombre de red, la zona horaria y el espacio libre.</string>
+    <string name="start">Iniciar prueba</string>
+    <string name="stop">Detener</string>
+    <string name="clear">Borrar resultado</string>
+    <string name="rerun">Repetir prueba</string>
+    <string name="info">En esta pantalla</string>
+    <string name="network">Conexión</string>
+    <string name="unknown">No disponible</string>
+    <string name="other">Otra / VPN</string>
+    <string name="ethernet">Ethernet</string>
+    <string name="band">Banda Wi-Fi</string>
+    <string name="signal">Señal</string>
+    <string name="zone">Zona horaria</string>
+    <string name="space">Espacio libre</string>
+    <string name="progress">Solicitudes completadas</string>
+    <string name="offline">Conecta la pantalla a una red e inténtalo de nuevo.</string>
+    <string name="changed">La conexión cambió. Repite la prueba.</string>
+    <string name="problem">La prueba se detuvo. Vuelve a intentarlo.</string>
+    <string name="expired">El código ha caducado. Repite la prueba.</string>
+    <string name="success">Respuestas verificadas</string>
+    <string name="partial">Revisa el inicio de sesión Wi-Fi o prueba otro sitio. Puede que SmartFrameLab esté fuera de servicio.</string>
+    <string name="clock">El reloj difiere del servidor en más de dos minutos. Comprueba la fecha y hora automáticas.</string>
+    <string name="handoff">Escanea o introduce el código en Wi-Fi Doctor en tu móvil.</string>
+    <string name="remaining">Tiempo restante</string>
+    <string name="qr">Código de resultado local</string>
+    <string name="privacy">El código incluye el número de respuestas válidas, la mediana de tiempo, el reloj y la conexión. Se borra al salir o tras diez minutos.</string>
+</resources>

@@ -49,7 +49,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private const val WEB = "https://smartframelab.com/tools/wifi-compatibility/"
-private const val CHECK = "https://smartframelab.com/wifi-check.txt"
+internal const val CHECK = "https://smartframelab.com/wifi-check.txt"
 
 class MainActivity : ComponentActivity() {
     private val state by viewModels<Doctor>()
@@ -79,6 +79,26 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val routers = data.getJSONArray("routers")
     val outcomes = data.getJSONArray("outcomes")
     internal val spots = mutableStateMapOf<Int, Spot>()
+    internal var calendarTrial by mutableStateOf(CalendarSession())
+    internal var icsSummary by mutableStateOf<String?>(null)
+    internal var stabilitySummary by mutableStateOf<String?>(null)
+    internal var serviceSummary by mutableStateOf<String?>(null)
+    internal var receipt by mutableStateOf<DisplayReceipt?>(null)
+    internal val recentReceipts = ReceiptHistory()
+    internal var diagnosticEpoch by mutableIntStateOf(0)
+    internal var apKnown by mutableStateOf(false)
+    internal var apGeneration by mutableIntStateOf(0)
+    private var accessPoint:String? = null
+    internal fun activeWifi() = network?.takeUnless { portal }
+    internal var task by mutableIntStateOf(0)
+    internal var trialId by mutableStateOf(newTrialId())
+    internal val taskLabel get() = listOf(tr("Calendar event"), tr("New photo"), tr("First activation"))[task]
+    internal val activated get() = task==2 && 1 in answers
+    fun chooseTask(next:Int) {
+        if(task==next) return
+        task=next
+        clearComparison()
+    }
     var index by mutableIntStateOf(-1)
     var router by mutableIntStateOf(0)
     val model get() = devices.optJSONObject(index)
@@ -92,16 +112,37 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     fun changeHost(value:Boolean) {
         if (running || value == hosting) return
         hosting = value
-        snapshots.remove(1)
-        answers = answers.toMutableList().apply { set(1,0) }
+        clearComparison()
     }
     fun stepResult(i:Int) = snapshots[i]
     fun clearComparison() {
         if (testingStep >= 0) stop()
         answers=listOf(0,0,0)
         snapshots.clear()
+        receipt=null
+        serviceSummary=null
+        trialId = newTrialId()
     }
-    val advice get() = if(hosting && answers[1]==0) tr("Send a photo over the hotspot. Record whether it arrives on the display.") else tr(data.getJSONObject("results").getString(answers.joinToString("")))
+    fun resetDiagnosis() {
+        stop()
+        cancelService()
+        clearComparison()
+        diagnosticEpoch++
+        spots.clear()
+        icsSummary=null
+        stabilitySummary=null
+        calendarTrial=CalendarSession()
+    }
+    val advice get() = when {
+        activated -> tr("Activation succeeded. Keep the display paired. Choose an event or photo to test delivery.")
+        task==2 && answers.take(2).all { it!=0 } -> tr("Check the setup code, account and service status before trying again.")
+        task==2 -> tr("Try setup once per network. Stop as soon as the display activates.")
+        hosting && answers[1]==0 -> tr("Check the display over the hotspot. Record only the selected task.")
+        else -> tr(data.getJSONObject("results").getString(answers.joinToString("")))
+    }
+    internal val findings get() = listOfNotNull(
+        calendarTrial.report(), icsSummary, receipt?.description(), stabilitySummary, serviceSummary, placementSummary(spots)
+    )
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
     internal val nearby = Nearby(app)
@@ -134,7 +175,10 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val report get() = buildList {
         add("Digital Calendar & Frame Wi-Fi Doctor")
         if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
-        answers.forEachIndexed { i, answer ->
+        addAll(findings)
+        add(taskLabel)
+        answers.take(if(task==2) 2 else 3).forEachIndexed { i, answer ->
+            if (activated && answer==0) return@forEachIndexed
             val label=stages.getJSONObject(i).getString("name")
             add(ProbeResult.reportLine(tr(label),tr(outcomes.getString(answer)),snapshots[i]?.substringAfter(" · ")))
         }
@@ -197,6 +241,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
+            serviceSummary = null
+            stabilitySummary = null
             stop()
             cancelService()
             nearby.clear(changed=true)
@@ -215,6 +261,12 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo ?: local else local
         ssid=local?.ssid?.takeUnless { it==android.net.wifi.WifiManager.UNKNOWN_SSID }?.trim('"').orEmpty()
         val link = wifi?.let(manager::getLinkProperties)
+        val id = listOf(local?.bssid,info?.bssid).filterNotNull().firstOrNull {
+            it.isNotBlank() && it != "02:00:00:00:00:00" && it!="00:00:00:00:00:00"
+        }
+        if(accessPoint != id) apGeneration++
+        accessPoint=id
+        apKnown=id!=null
         linkRadio = Radio.read(info)
         config = buildList {
             link?.interfaceName?.let { add(tr("Interface") + " · $it") }
@@ -246,6 +298,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         if (portal || running || checkingService) return
         val route = network ?: return
         stop()
+        if(step>=0) snapshots.remove(step)
         testingStep=step
         running = true
         job = viewModelScope.launch {
@@ -286,8 +339,8 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
 
 @Composable private fun App(d: Doctor) {
     val dark = d.theme == 2 || (d.theme == 0 && isSystemInDarkTheme())
-    val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF202024))
-        else lightColorScheme(primary=Color(0xFFCC0018),background=Color(0xFFF4F4F7),surface=Color.White)
+    val colors = if (dark) darkColorScheme(primary=Color(0xFFFF777E),secondaryContainer=Color(0xFF422629),onSecondaryContainer=Color(0xFFFFDBDE),onPrimary=Color.Black,background=Color(0xFF121214),surface=Color(0xFF202024))
+        else lightColorScheme(primary=Color(0xFFCC0018),secondaryContainer=Color(0xFFFDECEE),onSecondaryContainer=Color(0xFF9B0015),background=Color(0xFFF4F4F7),surface=Color.White)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
         val window = (view.context as? ComponentActivity)?.window
@@ -351,7 +404,9 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 if(d.hosting) Text(tr("Hotspot on this phone · probe skipped"),color=colors.primary)
                             }
                             Panel {
-                                repeat(3) { i ->
+                                Heading(d.taskLabel)
+                                repeat(if(d.task==2) 2 else 3) { i ->
+                                    if (d.activated && d.answers[i]==0) return@repeat
                                     ToolRow {
                                         Text(tr(d.stages.getJSONObject(i).getString("name")), Modifier.weight(1f))
                                         Text(if(d.answers[i]==0) tr("Display untested") else tr(d.outcomes.getString(d.answers[i])),fontWeight=FontWeight.SemiBold)
@@ -359,7 +414,9 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                     d.stepResult(i)?.let { Text(tr("Phone ·") + " "+it,style=MaterialTheme.typography.bodySmall) }
                                 }
                             }
+                            d.findings.forEach { Panel { Text(it) } }
                             if (!d.running) ExportPreview(d.report)
+                            ResetButton(d)
                             if (d.save && d.last.isNotBlank()) CheckHistory(d)
                             else Panel {
                                 Heading(tr("Recent phone checks"))
@@ -464,6 +521,7 @@ private fun openLink(context: Context, url: String) {
             style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
     }
+    FilledTonalButton({sheet="Calendar"},Modifier.fillMaxWidth()) { Text(tr("Calendar sync test")) }
     Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
@@ -529,7 +587,8 @@ private fun openLink(context: Context, url: String) {
     if(d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) { Heading(tr("Last check  ›")); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
     }
-    if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
+    if(sheet=="Calendar") CalendarTrial(d) {sheet=""}
+    else if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -668,7 +727,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
                 items(rows,key={ it }) { i ->
                     val device = d.devices.getJSONObject(i)
                     ListItem({ Heading(device.getString("name")) },Modifier.clip(RoundedCornerShape(24.dp)).clickable {
-                        if(d.index!=i) d.clearComparison()
+                        if(d.index!=i) d.resetDiagnosis()
                         d.index=i
                         d.query=""
                         d.tab=5
@@ -707,7 +766,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
             Switch(d.hosting,{ d.changeHost(it) },enabled=!d.running)
         }
-        Text(if(d.hosting) tr("Join the display to your phone’s hotspot. Send a photo or event and record the result below. Mobile data may apply.")
+        Text(if(d.hosting) tr("Join the display to this hotspot. Mobile data may apply.")
         else tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional."),style=MaterialTheme.typography.bodyMedium)
     }
     Panel {
@@ -719,21 +778,36 @@ internal fun JSONObject.bands() = when(getString("band")) {
         var routerOpen by remember { mutableStateOf(false) }
         TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) tr("Hide router") else tr("Router options")) }
         if(routerOpen) {
-            Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){if(d.router!=it) d.clearComparison();d.router=it}
+            Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){if(d.router!=it) d.resetDiagnosis();d.router=it}
             DetailLink(tr("View router guide"), WEB, d.routers.getJSONObject(d.router).getString("name"))
         }
     }
-    val order = if(d.hosting) listOf(1,0,2) else listOf(0,1,2)
+    Panel {
+        Heading(tr("Compare the same task"))
+        Choice(listOf(tr("Calendar event"),tr("New photo"),tr("First activation")),d.task,d::chooseTask)
+        Text(tr("Changing the task or hotspot phone clears all three steps."), style=MaterialTheme.typography.bodySmall)
+        Text(when(d.task) {
+            0 -> tr("Use a fresh event in the same calendar at each step.")
+            1 -> tr("Use a different photo from the same sender at each step.")
+            else -> d.advice
+        })
+    }
+    val order = (if(d.hosting) listOf(1,0,2) else listOf(0,1,2)).filter {
+        d.task!=2 || it!=2 && (!d.activated || d.answers[it]!=0)
+    }
     order.forEach { i ->
         Panel {
             val stage = d.stages.getJSONObject(i)
             Heading(tr(stage.getString("name")))
-            if (i==1 && d.hosting) {
+            if(d.task==0) CopyLine(d.trialId+"-"+("ABC"[i]))
+            if(d.activated) {
+                d.stepResult(i)?.let { Text(tr("Phone ·")+" "+it) }
+            } else if (i==1 && d.hosting) {
                 Text(tr("Phone check skipped"),color=MaterialTheme.colorScheme.primary)
             } else {
                 var tips by remember(i) { mutableStateOf(false) }
                 TextButton({tips=!tips}) { Text(if(tips) tr("Hide tips") else tr("How to test")) }
-                if(tips) Text(tr(stage.getString("tip")))
+                if(tips) Text(if(d.task==2) d.advice else tr(stage.getString("tip")))
                 val current=d.testingStep==i
                 val previous=d.stepResult(i)
                 if(current || (d.connected && !d.portal)) Button({ if(current) d.stop() else d.start(i) },
@@ -743,8 +817,9 @@ internal fun JSONObject.bands() = when(getString("band")) {
                 }
                 previous?.let { Text(tr("Last completed ·") + " "+it,style=MaterialTheme.typography.bodyMedium) }
             }
-            Text(tr("Display delivery"),style=MaterialTheme.typography.labelLarge)
-            Choice(List(4){tr(d.outcomes.getString(it))},d.answers[i]) { value ->
+            Text(d.taskLabel,style=MaterialTheme.typography.labelLarge)
+            if(d.activated) Text(tr(d.outcomes.getString(d.answers[i])))
+            else Choice(List(4){tr(d.outcomes.getString(it))},d.answers[i]) { value ->
                 d.answers=d.answers.toMutableList().apply { set(i,value) }
             }
         }
@@ -797,7 +872,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.github_mark),null,Modifier.size(32.dp))
             Column {
                 Heading(tr("GitHub · Source & license"))
-                Text("v0.8.0 · Dec 21, 2026",style=MaterialTheme.typography.bodySmall)
+                Text("v0.9.6-dev · Dec 27, 2026",style=MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth().clickable {
@@ -832,7 +907,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
     }
 }
 
-@Composable private fun DetailLink(label: String, url: String, router: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+@Composable internal fun DetailLink(label: String, url: String, router: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     val context=LocalContext.current
     var visible by remember { mutableStateOf(false) }
     if(icon==null) TextButton({ visible = true }) { Text(label) }

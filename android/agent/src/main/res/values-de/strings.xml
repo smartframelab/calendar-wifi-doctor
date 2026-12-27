@@ -1,0 +1,30 @@
+<resources>
+    <string name="system">Systemsprache</string>
+    <string name="title">Display prüfen</string>
+    <string name="description">Dieses Display sendet drei HTTPS-Anfragen an SmartFrameLab. Netzwerkname, Zeitzone und freier Speicher stehen nicht im Code.</string>
+    <string name="start">Prüfung starten</string>
+    <string name="stop">Stoppen</string>
+    <string name="clear">Ergebnis löschen</string>
+    <string name="rerun">Erneut prüfen</string>
+    <string name="info">Auf diesem Display</string>
+    <string name="network">Verbindung</string>
+    <string name="unknown">Nicht verfügbar</string>
+    <string name="other">Sonstige / VPN</string>
+    <string name="ethernet">Ethernet</string>
+    <string name="band">WLAN-Band</string>
+    <string name="signal">Signal</string>
+    <string name="zone">Zeitzone</string>
+    <string name="space">Freier Speicher</string>
+    <string name="progress">Abgeschlossene Anfragen</string>
+    <string name="offline">Verbinde das Display mit einem Netzwerk und versuche es erneut.</string>
+    <string name="changed">Die Verbindung hat sich geändert. Starte eine neue Prüfung.</string>
+    <string name="problem">Die Prüfung wurde abgebrochen. Bitte erneut versuchen.</string>
+    <string name="expired">Der Code ist abgelaufen. Prüfe das Display erneut.</string>
+    <string name="success">Bestätigte Antworten</string>
+    <string name="partial">Prüfe die WLAN-Anmeldung oder öffne eine andere Website. Auch SmartFrameLab könnte nicht erreichbar sein.</string>
+    <string name="clock">Die Uhr weicht um mehr als zwei Minuten vom Server ab. Prüfe die automatische Zeiteinstellung.</string>
+    <string name="handoff">Scanne den Code mit Wi-Fi Doctor auf deinem Smartphone oder gib ihn dort ein.</string>
+    <string name="remaining">Verbleibende Zeit</string>
+    <string name="qr">Lokaler Ergebniscode</string>
+    <string name="privacy">Der Code enthält Antwortzahl, Medianzeit, Uhrprüfung und Verbindungsdaten. Er verschwindet nach zehn Minuten oder beim Verlassen.</string>
+</resources>

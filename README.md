@@ -16,6 +16,10 @@
 
 **Public preview 0.8.0** · Android 8+ · iOS 17+
 
+**Development build 0.9.6-dev** · [Test a calendar change](#trace-a-missing-calendar-change) · [Check the screen itself](#check-the-screen-itself) · [Field validation](docs/field-validation.md)
+
+The two debug APKs have different jobs. Install Wi-Fi Doctor on the phone. Install Display Agent only on an Android display you control that allows app installation. The download below points to the published preview.
+
 [Download the signed Android APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest) · [Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
 
 Choose the APK under **Assets**. A SHA-256 checksum is included for verification. The iOS project builds in Xcode. If you installed a locally signed debug build, Android may reject an update signed with the release key. Save any reports you need before removing a debug build.
@@ -36,9 +40,33 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
 3. In **Hotspot** (under **Tools** on Android 0.4), try home Wi-Fi, a protected cellular hotspot, then home Wi-Fi again. Keep the display in one place. Send a new item each time. With a second phone providing the hotspot, you can join each network and run an optional phone check.
    - If this phone provides the hotspot, select **This phone hosts the hotspot**. Record delivery on the display directly. No Wi-Fi probe or Nearby Devices search is needed. Mobile data charges may apply.
-   - Changing the hotspot source clears its previous result. Changing the router or display clears all three stages.
+   - Changing the hotspot source, task, router or display clears all three stages in the development build. Stop the activation check as soon as setup succeeds.
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
+
+## Trace a missing calendar change
+
+In 0.9.6-dev, choose **Calendar sync test**. Use a calendar you control. The system editor opens a draft with a temporary title. You decide whether to save it. The app does not read an account or watch the calendar in the background.
+
+1. Confirm that the new event appears at the source. Check the companion app and wall display separately. A phone that can reach a website can still be signed into the wrong account.
+2. Move one occurrence. If you used a repeating event, check that next week stayed put. Only test editing from the screen when the calendar allows two-way changes.
+3. Mark what you see. Elapsed times include the time you took to look. A missing update can still arrive later. Remove the test event in your calendar and check that the screen catches up. Clearing the app's notes leaves the event in place.
+
+For a subscribed calendar, export a small UTF-8 ICS file and check it locally. Android accepts up to 2 MiB and iOS up to 1 MiB. The readers flag common structural or date issues and distinguish occurrence exceptions from duplicate entries. Android also checks for ambiguous local times around clock changes. Neither reader fetches linked files, runs alarms or attempts to validate every calendar rule. Share counts rather than the file.
+
+## Check the screen itself
+
+Choose **Display Check** on the screen's browser when the companion web page is available at `/tools/display-check/`. On an installable Android screen you can use the standalone **Display Agent** instead. A closed display with neither option still works with the manual event test.
+
+Each screen check makes three short requests to SmartFrameLab. Each reply needs the expected text. A login page can return HTTP 200 and still fail this check. A clock warning means the device differs from a server response date by more than two minutes. Network delays and stale responses can affect that estimate.
+
+On the phone, import a photo of the QR code or paste the code. Confirm the preview within ten minutes. Android also offers a camera shortcut. The code records its origin, time, a random reference, verified count, median timing and clock comparison. The agent can add transport, band and signal strength. Time zone and free space stay on the screen. The code is unsigned. Only accept one you just generated yourself. The app ignores unrelated QR content and does not open links. It rejects reused codes during the same app session.
+
+### If delivery still fails
+
+- **Service status** on Android checks one selected public status page. Read the notice for the affected service. A successful response only establishes that the page loaded.
+- **Connection stability** on Android checks up to 12 replies in a foreground session of at most 60 seconds. It reports consecutive unverified requests and the median change between adjacent verified times. These timings include the server. They cannot measure radio packet loss. Switching networks cancels the run.
+- **Report** keeps phone checks, imported observations and manual delivery results separate. Android includes a summary of any completed placement and stability checks. The imported code, image, radio details, account, calendar titles and absolute timestamps stay out of the export. On iOS you can preview and share calendar notes and ICS counts separately.
 
 ## Accessibility in 0.8.0
 
@@ -151,17 +179,17 @@ On iPhone, **Show network name and security** can request precise location permi
 
 You can keep up to five timestamped check summaries in Settings. Turn history off to clear them. Network addresses and nearby service names stay out of saved summaries.
 
-No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. On iOS, sharing includes the chosen model, phone summary, three manually entered results, guidance and tool URL. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
+No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. The iOS development build shares a phone summary, manual results, any confirmed imported summary, guidance and the tool URL. It omits the model name. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
 
 - iOS. Open ios/WifiDoctor.xcodeproj in Xcode, select WifiDoctor and an iOS 17+ simulator. For a physical device, use a signing team and profile with the Access WiFi Information capability.
 - Android. Open android/ in Android Studio with SDK 36, a compatible bundled JDK and Gradle wrapper support. Set ANDROID_HOME or local.properties. The first build needs access to the Gradle, Google and Maven repositories.
-- The catalog ships in both binaries. No website checkout, API keys or Node runtime are required for app builds.
+- The catalog ships in both phone apps. The standalone Android agent contains no catalog. No website checkout, API keys or Node runtime are required for app builds.
 
 ~~~sh
 xcodebuild -project ios/WifiDoctor.xcodeproj -scheme WifiDoctor -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-(cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest)
+(cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest :agent:assembleDebug :agent:testDebugUnitTest)
 xcrun swiftc ios/WifiDoctor/Doctor.swift scripts/ProbeTests.swift -o /tmp/wifi-doctor-tests
 /tmp/wifi-doctor-tests
 node scripts/test.mjs
@@ -192,11 +220,11 @@ The optional Python 3 check compares a local website build with the model index,
 
 Open **Tools → Compare locations**. Hold your phone still beside the router, then repeat at the display with the phone in the same orientation. Each measurement takes six readings two seconds apart. Android may repeat cached values. At least four valid readings are required for a median. For example, −65 dBm at the display versus −45 dBm at the router means a 20 dB drop at the phone.
 
-Changing Wi-Fi routes or channels prevents a direct comparison. A mesh access point can still change on the same channel. For a delivery check, place the display at the measured spot and send a new photo or event. Otherwise leave delivery unchecked. A successful remeasurement resets delivery for that spot. The comparison stays in memory until cleared or the app process ends. It stays out of shared reports.
+Changing Wi-Fi routes or channels prevents a direct comparison. A mesh access point can still change on the same channel. For a delivery check, place the display at the measured spot and send a new photo or event. Otherwise leave delivery unchecked. A successful remeasurement resets delivery for that spot. The comparison stays in memory until cleared or the app process ends. In 0.9.6-dev the Android report includes the two phone readings. Known access point changes block a direct comparison, including a same-channel change. If Android withholds access point details, the report flags that uncertainty.
 
 ### Android 0.5.0 development preview
 
-Open **Tools → Nearby Wi-Fi → Compare a display**. Search by brand or model, select the exact variant, then tap **Check nearby Wi-Fi**. If you already chose a model in Devices, tap its name to try another. This temporary choice leaves your hotspot comparison intact.
+Open **Tools → Nearby Wi-Fi → Compare a display**. Search by brand or model, select the exact variant, then tap **Check nearby Wi-Fi**. If you already chose a model in Devices, tap its name to try another. This temporary choice leaves your hotspot comparison intact until you explicitly apply the new display.
 
 Read the result under your own network name. For example, a phone connected at 5 GHz can still see a 2.4 GHz radio with the same name. On that network an Aura Carver can show a 2.4 GHz match while an Aura Aspen shows both bands. The summary at the top counts all nearby readings, including other networks.
 
@@ -244,30 +272,34 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.6.1 | Android 0.8.0 | Read a display’s network status screenshot on device and let the owner confirm the extracted values. |
 | 0.7 | Android 0.8.0 | Compare saved sessions and preview a redacted export. |
 | 0.8 | Public preview | Adaptive layouts and chart descriptions on both platforms. TalkBack and VoiceOver listening tests remain open. |
-| 0.9 | Planned | Repeat delivery on real displays with guest networks, dual-band routers, VPN, captive portals and hotspot switching. Check iOS permission recovery and live model links. |
+| 0.8.1 | In development build | Separate new events, new photos and first activation. Clear results on a change of context. |
+| 0.9.0 | Android and iOS | Trace a calendar change and compare manual observations. |
+| 0.9.1 | Android and iOS | Check a local ICS export without importing events. |
+| 0.9.2 | Web and phone builds | Run a browser check on the screen and review its QR code on the phone. |
+| 0.9.3 | Android | Check short-term reply stability and changes between access points. |
+| 0.9.4 | Android | Open the selected provider’s public status page and compare delivery. |
+| 0.9.5 | Android and iOS | Review a limited summary before sharing. |
+| 0.9.6 | Android | Separate Display Agent APK for screens where installation is allowed. |
+| Field validation | Open | [Run a multi-brand calendar and network test](docs/field-validation.md) before recommending these builds. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
 Address sweeps, port scans, remote control, background monitoring and first-party telemetry are outside this roadmap.
 
-## Wi-Fi Doctor coverage · 2026-12-20
+## Wi-Fi Doctor coverage · 2026-12-21
 
 [Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot walkthrough](https://smartframelab.com/guides/digital-frame-wifi-hotspot/)
 
-| Scope | Coverage |
+| Searchable entries, including individual variants | Count |
 | --- | ---: |
-| Hardware and category records represented in lookup | 98/102 (96.1%) |
-| Review profiles | 14/14 |
-| Documented devices | 65/65 |
-| Additional Watch records | 19/23 |
-| Searchable display entries, including individual variants | 107 |
-| Band classification | 30/107 (28.0%) · 7 single, 23 dual |
-| Additional models listing 2.4 GHz without a clear 5 GHz answer | 6 |
+| Total | 110 |
+| Confirmed dual band | 24 |
+| Confirmed single band | 7 |
+| 2.4 GHz listed, 5 GHz unclear | 7 |
+| Band unknown | 72 |
 | Router and provider names | 35 |
 | Markets in the SmartFrameLab web catalog | 13 |
 
-Watch pages can overlap reviewed and documented hardware. The counts use distinct registry IDs and exclude software. SlideTag uses Bluetooth, musubi uses USB-C and Reflection uses NFC for the transfer workflows covered here. The calendar clock roundup has no single radio to check. The FotoCube platform overview is software. Router guides count named options, excluding “Other / not sure”.
-
-A lookup entry can help with pairing even when its band is unknown. The index has 71 unknown entries. The six partial entries use the separate code `listed24`. Matching an app or brand does not establish a radio specification. These figures describe documentation coverage, not hardware tests.
+Only 31 of the 110 entries have a definite single or dual band classification. A shared companion app cannot establish a specific model's radio. These numbers describe catalog coverage. A physical test must identify the model and firmware separately.
 
 ## Manufacturer submissions
 
@@ -293,4 +325,4 @@ For app bugs, include the OS version, expected behavior and steps to reproduce. 
 
 SmartFrameLab’s original Wi-Fi Doctor code uses the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), identifier LicenseRef-MITNC-1.0. It excludes Anthropic, PBC and other excluded parties defined in the license. See the [author’s explanation](https://github.com/the-shop/mitnc).
 
-Third-party materials retain their own terms. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) under MIT. Both apps include [license notices](shared/Notices.txt). The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.
+Third-party materials retain their own terms. The GitHub mark comes from [Primer Octicons](https://github.com/primer/octicons) under MIT. The phone apps and Android agent include [license notices](shared/Notices.txt). The [read-only price dataset](https://github.com/smartframelab/digital-frame-price-data) remains a separate project.

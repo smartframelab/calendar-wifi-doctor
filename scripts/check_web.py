@@ -41,7 +41,7 @@ if len(marker) >= 64 or marker.strip() != b"smartframelab-wifi-ok":
     sys.exit("Unexpected check file")
 lookup = Lookup()
 lookup.feed((root / "tools/wifi-compatibility/index.html").read_text())
-if not lookup.router_tab or not {"context", "controls", "router", "market"} <= lookup.ids:
+if not lookup.router_tab or not {"context", "controls", "router", "market", "delivery-task"} <= lookup.ids:
     sys.exit("Missing lookup or router controls")
 models = sorted((name.strip(), attrs["data-radio"]) for attrs, name in lookup.options["model"]
                 if "data-radio" in attrs)
@@ -54,4 +54,8 @@ markets = {name.strip() for attrs, name in lookup.options["market"] if attrs.get
 regions = {attrs.get("data-country") for attrs, _ in lookup.options["router"]} - {"Global"}
 if not markets or regions != markets:
     sys.exit("Regional filters differ from router options")
+display = Lookup()
+display.feed((root / "tools/display-check/index.html").read_text())
+if not {"test", "requests", "clock", "transfer", "result", "clear"} <= display.ids:
+    sys.exit("Missing display check controls")
 print(f"Web build matches {len(models)} displays, {len(routers)-1} routers, {len(markets)} markets and the check file")
