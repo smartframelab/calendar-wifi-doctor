@@ -14,15 +14,24 @@
 
 *Wi-Fi Doctor 0.3.0 on Android and iOS. Select an image to enlarge it.*
 
-**Public preview 0.8.0** · Android 8+ · iOS 17+
+**[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
-**Development build 0.9.6-dev** · [Test a calendar change](#trace-a-missing-calendar-change) · [Check the screen itself](#check-the-screen-itself) · [Field validation](docs/field-validation.md)
+### Android 0.9.6-dev prerelease
 
-The two debug APKs have different jobs. Install Wi-Fi Doctor on the phone. Install Display Agent only on an Android display you control that allows app installation. The download below points to the published preview.
+Both signed APKs require Android 8 or later. Most people only need the phone app.
 
-[Download the signed Android APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest) · [Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
+| Install on | Download | What it does |
+| --- | --- | --- |
+| Your phone | [Wi-Fi Doctor APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/download/v0.9.6-dev/SmartFrameLab-WiFi-Doctor-0.9.6-dev.apk) | Trace a calendar change, inspect an ICS export and read the display’s result code. |
+| A compatible Android display | [Display Agent APK](https://github.com/smartframelab/calendar-wifi-doctor/releases/download/v0.9.6-dev/SmartFrameLab-Display-Agent-0.9.6-dev.apk) | Check the display’s own connection and clock. Show the result as a QR code. |
 
-Choose the APK under **Assets**. A SHA-256 checksum is included for verification. The iOS project builds in Xcode. If you installed a locally signed debug build, Android may reject an update signed with the release key. Save any reports you need before removing a debug build.
+Only install Display Agent on a display you control that allows app installation. Scan or paste the result into Wi-Fi Doctor 0.9.6-dev within ten minutes. Version 0.8.0 cannot import these codes.
+
+The phone APK updates the signed 0.8.0 app in place. Save reports before switching builds. Returning to 0.8.0 or switching from a locally signed debug build may require uninstalling the app, which clears its data.
+
+[Release notes](https://github.com/smartframelab/calendar-wifi-doctor/releases/tag/v0.9.6-dev) · [SHA-256 checksums](https://github.com/smartframelab/calendar-wifi-doctor/releases/download/v0.9.6-dev/SHA256SUMS.txt) · [Test a calendar change](#trace-a-missing-calendar-change) · [Field validation](docs/field-validation.md)
+
+[Submit a device by pull request](#manufacturer-submissions) · [MITNC-1.0 license](LICENSE)
 
 [SmartFrameLab projects](https://smartframelab.com/about/#projects) · [Mobile preview](https://smartframelab.com/tools/wifi-compatibility/#native-app)
 
