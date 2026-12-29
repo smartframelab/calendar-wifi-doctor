@@ -433,13 +433,7 @@ class PortalActivity : ComponentActivity() {
                 ExitHeader(ctx) { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
                         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Text("SmartFrameLab · "+portalTitle.localized(lang),style=MaterialTheme.typography.headlineSmall)
-                        state?.let { Text(it.summary) }
-                        Text("Local diagnostics only. No sign-in or password required.|仅在本机检查，无需登录或输入密码。|Diagnóstico local, sin contraseña.|Lokale Diagnose ohne Passwort.|Yerel tanı, parola gerekmez.".localized(lang))
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Button({revision++}) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
-                            OutlinedButton({finish()}) { Text("Close|关闭|Cerrar|Schließen|Kapat".localized(lang)) }
-                        }
+                        PortalTop(portalTitle.localized(lang),state?.summary.orEmpty(),lang,{revision++},{finish()})
                         PortalResources(lang,revision)
                         PortalControls(state,lang,granted)
                         if(!granted && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH)) {
@@ -447,21 +441,25 @@ class PortalActivity : ComponentActivity() {
                             OutlinedButton({ask.launch(permission)}) { Text("Check Bluetooth|检查蓝牙|Ver Bluetooth|Bluetooth prüfen|Bluetooth kontrolü".localized(lang)) }
                         }
                         if(failed) Text(res.getString(R.string.unknown))
-                        if(state?.device?.transport=="W") {
-                            TextButton({
-                                denied=false
-                                if(showName || checkSelfPermission(fine)==0) {
-                                    requestedName=!showName
-                                    if(!requestedName) state=null
-                                    revision++
-                                } else locate.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION,fine))
-                            }) {
-                                Text((if(showName) "Hide SSID|隐藏网络名称|Ocultar SSID|SSID ausblenden|SSID gizle"
-                                    else "Show SSID (precise location)|显示 Wi-Fi 名称（需精确定位权限）|Mostrar SSID (ubicación precisa)|SSID anzeigen (genauer Standort)|SSID göster (hassas konum)").localized(lang))
+                        PortalTabs(lang) { tab ->
+                            if(tab==0 && state?.device?.transport=="W") {
+                                TextButton({
+                                    denied=false
+                                    if(showName || checkSelfPermission(fine)==0) {
+                                        requestedName=!showName
+                                        if(!requestedName) state=null
+                                        revision++
+                                    } else locate.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION,fine))
+                                }) {
+                                    Text((if(showName) "Hide SSID|隐藏网络名称|Ocultar SSID|SSID ausblenden|SSID gizle"
+                                        else "Show SSID (precise location)|显示 Wi-Fi 名称（需精确定位权限）|Mostrar SSID (ubicación precisa)|SSID anzeigen (genauer Standort)|SSID göster (hassas konum)").localized(lang))
+                                }
+                                if(denied) Text("SSID hidden. Other checks still work.|网络名称已隐藏，其他检查仍可使用。|SSID oculto. Las demás pruebas siguen activas.|SSID verborgen. Andere Prüfungen bleiben aktiv.|SSID gizli. Diğer kontroller çalışır.".localized(lang))
                             }
-                            if(denied) Text("SSID hidden. Other checks still work.|网络名称已隐藏，其他检查仍可使用。|SSID oculto. Las demás pruebas siguen activas.|SSID verborgen. Andere Prüfungen bleiben aktiv.|SSID gizli. Diğer kontroller çalışır.".localized(lang))
+                            state?.let { PortalDetails(it,lang,tab) }
                         }
-                        state?.let { PortalDetails(it,lang) }
+                        Text("SmartFrameLab · "+"Local only · No sign-in|仅本机检查，无需登录|Local, sin registro|Lokal, ohne Anmeldung|Yerel, giriş gerekmez".localized(lang),
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     }
                 }

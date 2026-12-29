@@ -12,7 +12,6 @@ import android.net.wifi.WifiManager
 import android.os.*
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -106,19 +105,6 @@ internal fun Context.portalState(lang:String,granted:Boolean,showName:Boolean):P
     return PortalState(info,net,system,sensors,bt,wifi,summary)
 }
 
-@Composable internal fun DetailRows(rows:Details) {
-    SelectionContainer {
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            rows.forEach { (key,value) ->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text(key,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value,Modifier.weight(1.3f),textAlign=androidx.compose.ui.text.style.TextAlign.End)
-                }
-            }
-        }
-    }
-}
-
 @Composable internal fun PortalControls(state:PortalState?,lang:String,granted:Boolean) {
     val ctx=LocalContext.current
     var blocked by remember { mutableStateOf(false) }
@@ -126,28 +112,31 @@ internal fun Context.portalState(lang:String,granted:Boolean,showName:Boolean):P
         blocked=!actions.any { action -> runCatching { ctx.startActivity(Intent(action)) }.isSuccess }
     }
     fun status(on:Boolean?)=when(on) {
-        true -> " · "+"On|已开启|Activo|Ein|Açık".localized(lang)
-        false -> " · "+"Off|已关闭|Inactivo|Aus|Kapalı".localized(lang)
+        true -> "On|已开启|Activo|Ein|Açık".localized(lang)
+        false -> "Off|已关闭|Inactivo|Aus|Kapalı".localized(lang)
         null -> ""
     }
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({
-            if(Build.VERSION.SDK_INT>=29) open(Settings.Panel.ACTION_WIFI,Settings.ACTION_WIFI_SETTINGS)
-            else open(Settings.ACTION_WIFI_SETTINGS)
-        }) { Text("Wi-Fi"+status(state?.wifi)) }
-        OutlinedButton({ open(Settings.ACTION_BLUETOOTH_SETTINGS) }) { Text("Bluetooth"+status(state?.bluetooth)) }
-        if(granted && state?.bluetooth==false) {
-            FilledTonalButton({ open(BluetoothAdapter.ACTION_REQUEST_ENABLE,Settings.ACTION_BLUETOOTH_SETTINGS) }) {
-                Text("Enable Bluetooth|开启蓝牙|Activar Bluetooth|Bluetooth aktivieren|Bluetooth aç".localized(lang))
+    val settings="Settings|设置|Ajustes|Einstellungen|Ayarlar".localized(lang)
+    Tiles(4,132) { i ->
+        when(i) {
+            0 -> Shortcut(i,"Wi-Fi",status(state?.wifi).ifEmpty { settings }) {
+                if(Build.VERSION.SDK_INT>=29) open(Settings.Panel.ACTION_WIFI,Settings.ACTION_WIFI_SETTINGS)
+                else open(Settings.ACTION_WIFI_SETTINGS)
             }
+            1 -> Shortcut(i,"Bluetooth",status(state?.bluetooth).ifEmpty { settings }) { open(Settings.ACTION_BLUETOOTH_SETTINGS) }
+            2 -> Shortcut(i,"Location|定位|Ubicación|Standort|Konum".localized(lang),settings) { open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
+            else -> Shortcut(i,"Display|显示|Pantalla|Anzeige|Ekran".localized(lang),settings) { open(Settings.ACTION_DISPLAY_SETTINGS) }
         }
-        TextButton({ open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }) { Text("Location|定位|Ubicación|Standort|Konum".localized(lang)) }
-        TextButton({ open(Settings.ACTION_DISPLAY_SETTINGS) }) { Text("Display|显示|Pantalla|Anzeige|Ekran".localized(lang)) }
+    }
+    if(granted && state?.bluetooth==false) {
+        FilledTonalButton({ open(BluetoothAdapter.ACTION_REQUEST_ENABLE,Settings.ACTION_BLUETOOTH_SETTINGS) }) {
+            Text("Enable Bluetooth|开启蓝牙|Activar Bluetooth|Bluetooth aktivieren|Bluetooth aç".localized(lang))
+        }
     }
     if(blocked) Text("Unavailable on this device|设备未开放此入口|No disponible|Nicht verfügbar|Kullanılamıyor".localized(lang),color=MaterialTheme.colorScheme.error)
 }
 
-@Composable internal fun PortalDetails(state:PortalState,lang:String) {
+@Composable internal fun PortalDetails(state:PortalState,lang:String,tab:Int) {
     val info=state.device
     val facts=info?.snapshot?.facts.orEmpty()
     val local=info?.snapshot?.local.orEmpty()
@@ -158,14 +147,15 @@ internal fun Context.portalState(lang:String,granted:Boolean,showName:Boolean):P
         DetailRows(rows)
     }
     val band=when(info?.band) { 24 -> "2.4 GHz"; 5,6 -> "${info.band} GHz"; else -> null }
-    section("Network|网络详情|Red|Netzwerk|Ağ",state.network+
+    if(tab==0) DetailRows(state.network.take(2)+
         listOfNotNull(band?.let { "Band|频段|Banda|Band|Bant".localized(lang) to it })+
         net.map { it.first.localized(lang) to it.second.localized(lang) }+
-        facts.filterKeys { it in Fact.Frequency..Fact.Security }.reportRows(lang))
-    section("System|系统详情|Sistema|System|Sistem",
+        facts.filterKeys { it in Fact.Frequency..Fact.Security }.reportRows(lang)+state.network.drop(2))
+    if(tab==1) DetailRows(
         facts.filterKeys { it<Fact.Frequency || it==Fact.Supply }.reportRows(lang)+
         local.filter { it.first.substringBefore('|') in setOf("Build","Time zone","Uptime") }
             .map { it.first.localized(lang) to it.second }+state.system)
+    if(tab!=2) return
     HardwarePanel(facts,lang)
     if(state.sensors.isNotEmpty()) section("Sensor drivers|传感器驱动|Sensores|Sensoren|Sensörler",state.sensors)
 }
