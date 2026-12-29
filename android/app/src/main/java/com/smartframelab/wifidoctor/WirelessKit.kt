@@ -45,6 +45,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var foreground by remember { mutableStateOf(owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED)==true) }
+    var picking by remember { mutableStateOf(false) }
     var remembered by remember { mutableStateOf<RememberedDisplay?>(null) }
     var auto by remember { mutableStateOf(!d.hasSaved || d.remembered.automatic) }
     var restore by remember { mutableStateOf(false) }
@@ -57,7 +58,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
             if(event==Lifecycle.Event.ON_START) foreground=true
             if(event==Lifecycle.Event.ON_STOP) {
                 foreground=false
-                if(d.paired || d.reconnecting || d.sheet.startsWith("Wireless")) d.disconnect(manual=false)
+                if(!picking && (d.paired || d.reconnecting || d.sheet.startsWith("Wireless"))) d.disconnect(manual=false)
             }
         }
         owner?.lifecycle?.addObserver(stop)
@@ -78,6 +79,12 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
         }
     }
 
+    LaunchedEffect(foreground,picking) {
+        if(!foreground && picking) {
+            delay(120000)
+            if(!foreground) d.disconnect(manual=false)
+        }
+    }
     LaunchedEffect(visible) {
         if(!visible) { code=""; confirm=false }
         else if(session==null && remembered==null) ip=d.evidence?.fields?.ip.orEmpty()
@@ -205,12 +212,6 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
         }
     }
     if(!visible) return
-    LaunchedEffect(d.sheet) {
-        when(d.sheet) {
-            "WirelessCheck" -> if(info!=null && !busy) runStep()
-            "WirelessInstall" -> if(info!=null && !busy) confirm=true
-        }
-    }
     val installLabel=uiText(info?.actionLabel() ?: "Install or update|安装或更新|Instalar o actualizar|Installieren oder aktualisieren|Yükle veya güncelle")
     val end=uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")
     if(confirm && info!=null) AlertDialog(onDismissRequest={confirm=false}, title={Text(installLabel)},
@@ -252,11 +253,12 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
                 }
             }
             info?.let { result ->
-                DeviceReadings(result)
+                Heading(result.model+" · Android "+result.android)
                 val active=session
                 if(active!=null && !busy) key(active) {
                     DeviceConsole(DisplaySnapshot(result.facts,requireNotNull(result.health)),
-                        d.sheet.removePrefix("WirelessTab").toIntOrNull() ?: 0) { q ->
+                        files={ request -> runInterruptible(Dispatchers.IO) { active.files(request) } },
+                        picking={ picking=it }) { q ->
                         runInterruptible(Dispatchers.IO) { active.query(q) }
                     }
                 }
@@ -264,6 +266,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
                 if(result.canInstall || result.current) FilledTonalButton({confirm=true},Modifier.fillMaxWidth(),enabled=!busy) {
                     Text("$installLabel · ${result.version}")
                 }
+                if(result.installed!=null) Text("Display Agent · #"+result.installed)
                 if(done) Text("✓ Display Agent ${result.version}")
             }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())

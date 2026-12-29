@@ -16,6 +16,16 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.5-dev · Connected workspace
+
+Tap **View diagnostics** to open device info, network, apps, terminal and files. Closing the sheet leaves a compact connection summary. The terminal accepts typed diagnostic commands such as `wm size`, `uptime`, `getprop ro.product.model` and `pm list packages -3 com.example`. It previews the fixed command that will run. Package filtering happens on the phone. Only supported read operations are available in the terminal.
+
+**Files** requires Display Agent 0.10.3-dev for folder browsing. On your own display, choose a local folder in the Android picker, leave the sharing page open and refresh the root on the phone. Filter the current directory by images or videos. Tap a file to save a copy on the phone. Send files up to 512 MiB each. Use a new name and check the destination after an interruption. Leaving the display page blocks new requests. While it is open, all authorized debugging hosts can access the shared tree. Use only trusted hosts. A file picker may keep the wireless session open for up to two minutes.
+
+**Install APK** is separate from file transfer. Choose a standalone signed APK from a trusted source, check its package, version and target, then confirm. The display may reject incompatible packages or updates. Use the dedicated verified updater for Display Agent.
+
+**Compare with a hotspot → Portal test hotspot** starts a local-only Android hotspot. It has no internet and does not force a system sign-in prompt. First open **Device info → Open portal diagnostics on display** through the authorized connection. The display shows its own Android network status, hardware and public settings shortcuts. On Android 12 and later, Bluetooth status may require Nearby devices permission on the display. Use the system Wi-Fi sign-in notification for actual network login. Switching networks may disconnect wireless debugging. Close the hotspot dialog to release the local hotspot.
+
 ### Android 0.11.4-dev · Inspect a connected display
 
 Open **Devices → Device diagnostics**. Wireless pairing and connection start the first check. For USB, grant the phone USB access, choose **Check display now** and approve debugging on the display. Each USB request may prompt again. These checks work without installing Display Agent.
@@ -39,7 +49,7 @@ On your own display, enable Android Wireless debugging. In **Devices → Device 
 
 The phone reads the display’s Wi-Fi association, frequency, signal level, reported link rate, Android internet validation, clock offset and automatic time setting where supported. Link rate is not download speed. Android validation cannot prove calendar delivery. Unsupported readings stay unavailable. Report includes the live summary while connected.
 
-The phone APK includes the signed Display Agent 0.10.2-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
+The phone APK includes the signed Display Agent 0.10.3-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
 
 ### Android 0.11.0-dev · Follow one display
 
@@ -400,6 +410,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.5 | Android development | Compact device view, shared files, APK confirmation, typed checks and portal diagnostics. |
 | 0.11.4 | Android development | Connected device details, network diagnostics, searchable packages and read-only terminal. |
 | 0.11.3 | Android development | Network checks without calendar or photo delivery tasks. |
 | 0.11.2 | Android development | Device diagnostics, connected-first transport selection and optional wireless reconnection. |

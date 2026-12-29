@@ -16,6 +16,20 @@ internal enum class DisplayQuery(val command:String) {
     Uptime("cat /proc/uptime"),
     UserApps("cmd package list packages -3 --show-versioncode"),
     SystemApps("cmd package list packages -s --show-versioncode"),
+    Model("getprop ro.product.model"),
+    Brand("getprop ro.product.brand"),
+    Maker("getprop ro.product.manufacturer"),
+    Api("getprop ro.build.version.sdk"),
+    Version("getprop ro.build.version.release"),
+    Patch("getprop ro.build.version.security_patch"),
+    Platform("getprop ro.board.platform"),
+    Size("wm size"),
+    Density("wm density"),
+    Date("date"),
+    Load("uptime"),
+    Disk("df -h /data"),
+    Ram("free -m"),
+    OpenPortal("am start -W -n com.smartframelab.displayagent/.PortalActivity"),
     Overview("");
 
     val script:String get() = if(this==Overview)
@@ -95,4 +109,26 @@ internal fun installedPackages(raw:String):List<String> {
         val m=requireNotNull(pattern.matchEntire(it.trim()))
         m.groupValues[1]+m.groups[2]?.value?.let { version -> " · #$version" }.orEmpty()
     }.distinct().sorted().toList()
+}
+
+// User input selects a compiled operation. The optional package filter runs on the phone.
+internal data class TypedCheck(val query:DisplayQuery,val filter:String="")
+internal fun typedCheck(text:String):TypedCheck? {
+    if(text.length>128 || text.any(Char::isISOControl)) return null
+    val input=text.trim().replace(Regex(" +")," ")
+    val cmd=input.removePrefix("adb shell ")
+    val packages=Regex("""(?:pm|cmd package) list packages (-3|-s)(?: ([a-zA-Z0-9_.]+))?""").matchEntire(cmd)
+    if(packages!=null) return TypedCheck(if(packages.groupValues[1]=="-3") DisplayQuery.UserApps else DisplayQuery.SystemApps,
+        packages.groupValues[2])
+    val selected=when(cmd) {
+        "cmd wifi status" -> DisplayQuery.Wifi
+        "dumpsys battery" -> DisplayQuery.Battery
+        "pm list features" -> DisplayQuery.Features
+        "dumpsys sensorservice" -> DisplayQuery.Sensors
+        "dumpsys connectivity" -> DisplayQuery.Internet
+        else -> DisplayQuery.entries.firstOrNull {
+            it !in listOf(DisplayQuery.OpenPortal,DisplayQuery.Overview) && it.command==cmd
+        }
+    }
+    return selected?.let { TypedCheck(it) }
 }

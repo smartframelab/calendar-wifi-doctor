@@ -28,10 +28,6 @@ internal const val newTarget="Start with another display|更换设备并重新�
     if(d.paired || d.usbDisplay!=null || d.hasSaved) {
         Panel {
             ConnectionChoices(d)
-            if(d.linked!=null) {
-                TextButton({d.go(Page.REPORT)}) { Text(tr("Preview report")) }
-                TextButton({d.go(Page.HOTSPOT)}) { Text(tr("Compare with a hotspot")) }
-            }
         }
         if(d.paired) return
     }
@@ -65,8 +61,8 @@ internal const val newTarget="Start with another display|更换设备并重新�
     var reset by remember { mutableStateOf(false) }
     Panel {
         ConnectionChoices(d)
-        d.model?.let { Text(it.bands()); DetailLink(tr("View model details"),d.web) }
-        d.evidence?.fields?.ip?.takeIf { it.isNotEmpty() }?.let { Text("IPv4 · $it") }
+        if(d.linked==null) d.model?.let { Text(it.bands()); DetailLink(tr("View model details"),d.web) }
+        if(d.linked==null) d.evidence?.fields?.ip?.takeIf { it.isNotEmpty() }?.let { Text("IPv4 · $it") }
         if(!d.paired) FilledTonalButton({d.sheet="Display"},Modifier.fillMaxWidth()) { Text(uiText(checkIp)) }
         if(!d.paired) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             NearbyLink(d)
@@ -102,11 +98,8 @@ internal fun WirelessInfo.actionLabel()=when {
 @Composable internal fun WirelessActions(d:Doctor) {
     val device=d.linked
     if(device!=null) {
-        DeviceReadings(device)
-        ConsoleTabs(-1) { d.sheet="WirelessTab$it" }
-        Button({d.sheet="WirelessCheck"},Modifier.fillMaxWidth()) { Text(uiText(diagnoseLabel)) }
-        if(device.canInstall || device.current) FilledTonalButton({d.sheet="WirelessInstall"},Modifier.fillMaxWidth()) {
-            Text(uiText(device.actionLabel())+" · "+device.version)
+        Button({d.sheet="Wireless"},Modifier.fillMaxWidth()) {
+            Text(uiText("View diagnostics|查看诊断|Ver diagnóstico|Diagnose anzeigen|Tanıyı görüntüle"))
         }
     } else {
         Button({d.sheet="Wireless"},Modifier.fillMaxWidth(),enabled=!d.reconnecting) {
@@ -121,6 +114,14 @@ internal fun WirelessInfo.actionLabel()=when {
 }
 
 @Composable private fun ConnectionChoices(d:Doctor) {
+    if(d.linked!=null) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Text(uiText(wirelessTitle)+" ✓",Modifier.weight(1f))
+            TextButton({d.sheet="USB"}) { Text("USB") }
+            Button({d.sheet="Wireless"}) { Text(uiText("View diagnostics|查看诊断|Ver diagnóstico|Diagnose anzeigen|Tanıyı görüntüle")) }
+        }
+        return
+    }
     Heading(uiText(diagnosticTitle))
     val usb=d.usbDisplay
     val preferUsb=usbFirst(d.linked!=null,usb!=null)

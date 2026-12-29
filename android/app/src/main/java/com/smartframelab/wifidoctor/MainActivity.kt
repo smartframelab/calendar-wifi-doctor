@@ -463,7 +463,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
 
                             d.linked?.let { device -> Panel {
                                 DeviceReadings(device)
-                                ConsoleTabs(-1) { d.sheet="WirelessTab$it" }
+                                WirelessActions(d)
                             } }
                             d.receipt?.let { sample ->
                                 Panel {
@@ -828,6 +828,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Hotspot(d:Doctor) {
+    PortalHotspot(d)
     Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)

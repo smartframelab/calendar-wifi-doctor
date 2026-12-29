@@ -5,9 +5,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
         android:label="Display Agent" android:icon="@drawable/ic_agent"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <provider android:name=".FolderProvider" android:authorities="com.smartframelab.displayagent.files" android:exported="true" android:permission="android.permission.DUMP" />
+        <activity android:name=".FolderActivity" android:exported="true" android:launchMode="singleTop" />
+        <activity android:name=".PortalActivity" android:exported="true" android:launchMode="singleTop" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

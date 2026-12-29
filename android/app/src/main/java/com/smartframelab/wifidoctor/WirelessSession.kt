@@ -42,6 +42,7 @@ internal class WirelessSession(
         val buffer=ByteArray(16384)
         apk?.inputStream()?.use { input ->
             while(true) {
+                check(!Thread.currentThread().isInterrupted)
                 val n=input.read(buffer)
                 if(n<0) break
                 stream.write(buffer,0,n)
@@ -49,6 +50,24 @@ internal class WirelessSession(
             stream.flush()
         }
         readWirelessReply({ stream.isClosed && isConnected },limit) { stream.read(it,0,it.size) }
+    }
+
+    fun files(request:FileRequest):String {
+        val out=request.output ?: return response(request.command,request.input,request.max.toInt())
+        openStream("exec:"+request.command).use { stream ->
+            out.outputStream().use { sink ->
+                val buffer=ByteArray(16384)
+                var count=0L
+                while(count<request.max) {
+                    check(!Thread.currentThread().isInterrupted)
+                    val n=stream.read(buffer,0,buffer.size)
+                    check(n>0 && count+n<=request.max)
+                    sink.write(buffer,0,n)
+                    count+=n
+                }
+            }
+        }
+        return "OK"
     }
 
     private fun installed()=parseAgentReply(response("cmd package list packages --show-versioncode com.smartframelab.displayagent && echo SFL_DONE"))

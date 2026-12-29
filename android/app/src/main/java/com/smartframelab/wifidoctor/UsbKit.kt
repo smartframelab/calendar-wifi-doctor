@@ -161,7 +161,14 @@ internal fun Context.bundledAgent(file:File):String {
                                 catch(_:Exception) { status=tr("Unavailable") }
                             }
                         },enabled=!sending && !reading) { Text(uiText(diagnoseLabel)) }
-                        snapshot?.let { DeviceConsole(it) { q -> read(q) } }
+                        snapshot?.let {
+                            DeviceConsole(it,files={ request ->
+                                check(!reading && !sending)
+                                reading=true
+                                try { context.usbSession(device) { transport -> transport.files(request) {} } }
+                                finally { reading=false }
+                            }) { q -> read(q) }
+                        }
                     }
                     if(verified !in listOf("","×") && (0 until device.interfaceCount).any { i ->
                         val f=device.getInterface(i)

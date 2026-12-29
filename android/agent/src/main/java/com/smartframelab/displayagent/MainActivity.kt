@@ -205,6 +205,9 @@ private fun DisplayCheck() {
                     Button(onClick = { if (job == null) start() else stop() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(resources.getString(if (job == null) R.string.start else R.string.stop))
                     }
+                    if (job == null) OutlinedButton({
+                        context.startActivity(android.content.Intent(context,PortalActivity::class.java))
+                    },Modifier.fillMaxWidth()) { Text(portalTitle.localized(resources.configuration.locales[0].language)) }
                     if (job == null) SettingsLinks(context,resources.configuration.locales[0].language)
                     key(manager.activeNetwork) { PathPanel(resources.configuration.locales[0].language) }
                     var counter by remember { mutableIntStateOf(0) }
@@ -371,4 +374,75 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier, exp
             if(blocked) Text("Page unavailable. Ask the owner or manufacturer.|系统未开放此页面，请联系管理员或厂商。|Consulta al administrador o fabricante.|Bitte Administrator oder Hersteller fragen.|Yöneticiye veya üreticiye danışın.".localized(lang),color=MaterialTheme.colorScheme.error)
         }
     },confirmButton={TextButton({open=false}) { Text("OK|确定|Aceptar|OK|Tamam".localized(lang)) }})
+}
+
+private const val portalTitle="Portal diagnostics|认证页诊断|Diagnóstico del portal|Portaldiagnose|Portal tanısı"
+
+class PortalActivity : ComponentActivity() {
+    private var revision by mutableIntStateOf(0)
+    override fun onResume() {
+        super.onResume()
+        revision++
+    }
+    @Suppress("DEPRECATION")
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        setContent {
+            val ctx=this@PortalActivity
+            val locale=getSharedPreferences("display-agent",Context.MODE_PRIVATE).getString("language","").orEmpty()
+            val config=Configuration(LocalConfiguration.current)
+            if(locale.isNotBlank()) config.setLocale(Locale.forLanguageTag(locale))
+            val res=createConfigurationContext(config).resources
+            val lang=res.configuration.locales[0].language
+            val manager=getSystemService(android.net.ConnectivityManager::class.java)
+            val permission=android.Manifest.permission.BLUETOOTH_CONNECT
+            val ask=androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { revision++ }
+            var info by remember { mutableStateOf<DeviceInfo?>(null) }
+            var failed by remember { mutableStateOf(false) }
+            var status by remember { mutableStateOf("") }
+            var granted by remember { mutableStateOf(false) }
+            LaunchedEffect(revision) {
+                granted=android.os.Build.VERSION.SDK_INT<31 || checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED
+                failed=false
+                info=null
+                val wifi=manager.allNetworks.firstOrNull {
+                    manager.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true
+                }
+                val caps=wifi?.let { manager.getNetworkCapabilities(it) }
+                status=when {
+                    caps==null -> "No Wi-Fi connection|未连接 Wi-Fi|Sin Wi-Fi|Kein WLAN|Wi-Fi yok"
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) ->
+                        "Sign-in required. Use Android’s Wi-Fi notification.|需要认证，请通过系统 Wi-Fi 通知登录。|Usa el aviso de Wi-Fi para acceder.|Über die WLAN-Meldung anmelden.|Wi-Fi bildiriminden giriş yapın."
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ->
+                        "Internet validated|系统已验证联网|Internet validado|Internet bestätigt|İnternet doğrulandı"
+                    else -> "Internet unverified. Expected on an offline test hotspot.|系统尚未验证联网。离线测试热点下属正常现象。|Sin validar. Normal en una red local.|Im lokalen Testnetz ohne Internet normal.|Yerel test ağında internet doğrulanmaz."
+                }
+                info=withContext(Dispatchers.IO) { runCatching { ctx.deviceInfo(wifi) }.getOrNull() }
+                failed=info==null
+            }
+            MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(primary=Color(0xffbc1424))) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+                        verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Text("SmartFrameLab · "+portalTitle.localized(lang),style=MaterialTheme.typography.headlineSmall)
+                        Text(status.localized(lang))
+                        Text("Local diagnostics only. No sign-in or password required.|仅在本机检查，无需登录或输入密码。|Diagnóstico local, sin contraseña.|Lokale Diagnose ohne Passwort.|Yerel tanı, parola gerekmez.".localized(lang))
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Button({revision++}) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
+                            OutlinedButton({finish()}) { Text("Close|关闭|Cerrar|Schließen|Kapat".localized(lang)) }
+                        }
+                        SettingsLinks(ctx,lang)
+                        if(!granted && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH)) {
+                            Text("Nearby devices permission lets this page read Bluetooth status.|附近设备权限仅用于读取本机蓝牙开关状态。|Permite leer el estado de Bluetooth.|Berechtigung für den Bluetooth-Status.|Bluetooth durumunu okumak için izin gerekir.".localized(lang))
+                            OutlinedButton({ask.launch(permission)}) { Text("Check Bluetooth|检查蓝牙|Ver Bluetooth|Bluetooth prüfen|Bluetooth kontrolü".localized(lang)) }
+                        }
+                        if(failed) Text(res.getString(R.string.unknown))
+                        info?.let { DeviceInfoPanel(res,it) }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DisplayConsoleTest {
+    @Test fun customInputSelectsOnlyDiagnosticOperations() {
+        assertEquals(DisplayQuery.Model,typedCheck("adb shell getprop ro.product.model")?.query)
+        assertEquals(DisplayQuery.Size,typedCheck("wm size")?.query)
+        assertEquals(DisplayQuery.Wifi,typedCheck("cmd wifi status")?.query)
+        assertEquals(TypedCheck(DisplayQuery.UserApps,"com.example"),typedCheck("pm list packages -3 com.example"))
+        for(cmd in listOf("","wm size reset","getprop","date; uptime","date\nuptime",DisplayQuery.OpenPortal.command))
+            assertNull(typedCheck(cmd))
+    }
     @Test fun displayFactsAreSeparateFromPhone() {
         val sample=parseSnapshot("""
             __SFL_System

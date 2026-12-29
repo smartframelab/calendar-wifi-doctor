@@ -86,23 +86,37 @@ internal class AgentTransport(private val io:AgentWire) {
         }
         check(reply.tag=="CNXN" && reply.b>=4096)
     }
-    fun query(item:DisplayQuery,progress:(Int)->Unit):String {
+    fun files(request:FileRequest,progress:(Int)->Unit):String {
+        request.input?.let { file ->
+            return file.inputStream().use { upload(request.command,it,file.length(),progress) }
+        }
+        return request.output?.outputStream()?.use {
+            receive(request.command,progress,request.max,it)
+        } ?: receive(request.command,progress,request.max)
+    }
+
+    fun query(item:DisplayQuery,progress:(Int)->Unit)=receive(item.script,progress,item.limit.toLong())
+
+    private fun receive(command:String,progress:(Int)->Unit,limit:Long,out:java.io.OutputStream?=null):String {
         authorize(progress)
-        send("OPEN",1,0,("exec:"+item.script+"\u0000").toByteArray())
+        send("OPEN",1,0,("exec:"+command+"\u0000").toByteArray())
         val open=Packet.receive(io)
         check(open.tag=="OKAY" && open.b==1 && open.a>0)
         val bytes=java.io.ByteArrayOutputStream()
-        repeat(1024) {
+        var count=0L
+        repeat(1024+(limit/1024).toInt()) {
             val packet=Packet.receive(io)
             check(packet.a==open.a && packet.b==1)
             when(packet.tag) {
                 "WRTE" -> {
-                    check(bytes.size()+packet.body.size<=item.limit)
-                    bytes.write(packet.body)
+                    count+=packet.body.size
+                    check(count<=limit)
+                    (out ?: bytes).write(packet.body)
                     send("OKAY",1,open.a)
                 }
                 "CLSE" -> {
                     send("CLSE",1,open.a)
+                    if(out!=null) { check(count==limit);return "OK" }
                     return bytes.toString("UTF-8").trim()
                 }
                 else -> error("Invalid diagnostic response")
@@ -113,8 +127,12 @@ internal class AgentTransport(private val io:AgentWire) {
 
     fun install(apk:InputStream,size:Long,progress:(Int)->Unit):Boolean {
         require(size in 1..64L*1024*1024)
+        return upload("cmd package install -r -S $size",apk,size,progress)=="Success"
+    }
+
+    private fun upload(command:String,apk:InputStream,size:Long,progress:(Int)->Unit):String {
         authorize(progress)
-        send("OPEN",1,0,"exec:cmd package install -r -S $size\u0000".toByteArray())
+        send("OPEN",1,0,"exec:$command\u0000".toByteArray())
         val open=Packet.receive(io)
         check(open.tag=="OKAY" && open.b==1 && open.a>0)
         val remote=open.a
@@ -136,17 +154,17 @@ internal class AgentTransport(private val io:AgentWire) {
             when(p.tag) {
                 "OKAY" -> Unit
                 "WRTE" -> {
-                    if(sent!=size || output.length+p.body.size>8192) return false
+                    if(sent!=size || output.length+p.body.size>8192) return ""
                     output.append(String(p.body))
                     send("OKAY",1,remote)
                 }
                 "CLSE" -> {
                     send("CLSE",1,remote)
-                    return sent==size && output.toString().trim()=="Success"
+                    return if(sent==size) output.toString().trim() else ""
                 }
-                else -> return false
+                else -> return ""
             }
         }
-        return false
+        return ""
     }
 }
