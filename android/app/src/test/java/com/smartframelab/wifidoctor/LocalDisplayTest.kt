@@ -32,3 +32,18 @@ class UsbKitTest {
         assertEquals("USB storage",interfaceName(8,6,80))
     }
 }
+
+class DeliveryTest {
+    @Test fun measuredTimeOnly() {
+        assertEquals("4.13 ms",echoTime("ttl=64 time=4.13 ms"))
+        assertEquals("<1 ms",echoTime("time<1 ms"))
+        assertNull(echoTime("timeout"))
+    }
+    @Test fun receiptIndependentFromEcho() {
+        val evidence=ScreenEvidence(DisplayFields(ip="192.168.0.3"),null,false,null,true)
+        val lines=evidence.observations("en")
+        assertTrue(lines.any { it.contains("confirmed a new delivery") })
+        assertTrue(lines.any { it.contains("No echo") })
+        assertTrue(lines.none { it.contains("192.168") })
+    }
+}

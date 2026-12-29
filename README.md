@@ -16,6 +16,14 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.10.2-dev · Find a display and check delivery
+
+Start with **Devices → LAN services**. Tap a service to look up its IPv4 address, then tap a local address to review it. Check it against the display or your router’s connected-device list. You can also enter the address or read a photo of the Wi-Fi page. No debugging access or Agent is needed for these checks.
+
+A Ping reply measures the local path to that address. Send a fresh event or photo from another network and record whether it arrived. A display can receive photos while ignoring Ping. A responsive IP with a missing delivery still leaves account permissions, sync and the vendor service to check. The report labels your observation separately from measured timing.
+
+If Display Agent is already installed, **System settings** on the display opens Android’s public Wi-Fi, About device, Developer options and Settings pages where available. These shortcuts do not change settings. Some manufacturers hide the launcher icon but still provide the pages. If settings are restricted, contact the owner or manufacturer. A phone cannot launch them remotely through an IP address alone.
+
 ### Android 0.10.1-dev · Wireless debugging preview
 
 For your own Android 11+ calendar with **Wireless debugging** in Developer options. The phone and display need the same trusted Wi-Fi. No USB cable, Shizuku or preinstalled Agent is required. Debugging grants broad device access. Skip it on shared or managed displays.
@@ -163,7 +171,7 @@ Only the first 64 distinct service IDs appear. No pairing, device connection, ba
 
 ## LAN services
 
-On Android 0.10.0-dev, **Devices → LAN services** listens for HTTP, HTTPS and Cast announcements through DNS-SD. A standard SSDP request can also find UPnP root devices. Duplicate SSDP replies from one address collapse into one entry. The count is services, not unique displays. The app does not open announced links. Use the manual IP check if the display stays silent. Names and addresses remain local.
+On Android 0.10.2-dev, **Tools → LAN services** listens for HTTP, HTTPS, device information, Android TV and Cast announcements through DNS-SD. A standard SSDP request can also find UPnP root devices. Duplicate SSDP replies from one address collapse into one entry. The count is services, not unique displays. The app does not open announced links. Use the manual IP check if the display stays silent. Names and addresses remain local.
 
 ### iOS and older Android builds
 

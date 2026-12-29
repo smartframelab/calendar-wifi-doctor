@@ -205,6 +205,7 @@ private fun DisplayCheck() {
                     Button(onClick = { if (job == null) start() else stop() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(resources.getString(if (job == null) R.string.start else R.string.stop))
                     }
+                    if (job == null) SettingsLinks(context,resources.configuration.locales[0].language)
                     key(manager.activeNetwork) { PathPanel(resources.configuration.locales[0].language) }
                     var counter by remember { mutableIntStateOf(0) }
                     var samples by remember(counter, info) { mutableStateOf(emptyMap<Fact,String>()) }
@@ -342,4 +343,32 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier, exp
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
+}
+
+@Composable private fun SettingsLinks(context:Context,lang:String) {
+    var open by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf(false) }
+    val title="System settings|系统设置|Ajustes del sistema|Systemeinstellungen|Sistem ayarları".localized(lang)
+    OutlinedButton({open=true;blocked=false},Modifier.fillMaxWidth()) { Text(title) }
+    if(open) AlertDialog(onDismissRequest={open=false},title={Text(title)},text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Open a system page on this display. Only enable debugging on your own device. Turn it off when finished.|仅打开本机系统页面。仅在自己的设备上启用调试，用完请关闭。|Activa la depuración solo en tu dispositivo y desactívala al terminar.|Debugging nur am eigenen Gerät aktivieren und danach ausschalten.|Yalnızca kendi cihazınızda hata ayıklamayı açın ve işiniz bitince kapatın.".localized(lang))
+            val links=listOf(
+                android.provider.Settings.ACTION_WIFI_SETTINGS to "Wi-Fi",
+                android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS to "About device|关于设备|Acerca del dispositivo|Geräteinformationen|Cihaz hakkında".localized(lang),
+                android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS to "Developer options|开发者选项|Opciones de desarrollador|Entwickleroptionen|Geliştirici seçenekleri".localized(lang),
+                android.provider.Settings.ACTION_SETTINGS to title
+            )
+            links.forEach { (action,label) ->
+                TextButton({
+                    blocked=try {
+                        context.startActivity(android.content.Intent(action))
+                        false
+                    } catch(_:android.content.ActivityNotFoundException) { true }
+                      catch(_:SecurityException) { true }
+                },Modifier.fillMaxWidth()) { Text(label) }
+            }
+            if(blocked) Text("Page unavailable. Ask the owner or manufacturer.|系统未开放此页面，请联系管理员或厂商。|Consulta al administrador o fabricante.|Bitte Administrator oder Hersteller fragen.|Yöneticiye veya üreticiye danışın.".localized(lang),color=MaterialTheme.colorScheme.error)
+        }
+    },confirmButton={TextButton({open=false}) { Text("OK|确定|Aceptar|OK|Tamam".localized(lang)) }})
 }

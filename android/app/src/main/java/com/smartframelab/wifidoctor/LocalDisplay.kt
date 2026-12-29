@@ -56,22 +56,26 @@ internal fun Context.space(network:Network?):WifiSpace? {
         link.interfaceName.orEmpty())
 }
 
-internal suspend fun echoDisplay(space:WifiSpace,ip:String):Boolean = withContext(Dispatchers.IO) {
+internal suspend fun echoDisplay(space:WifiSpace,ip:String):Pair<Boolean,String?> = withContext(Dispatchers.IO) {
     require(space.local(ip))
     // One ICMP echo on the selected Wi-Fi interface. No TCP fallback.
     val process=ProcessBuilder("/system/bin/ping","-I",space.own,"-c","1","-W","2",ip).start()
     try {
         check(process.waitFor(4,TimeUnit.SECONDS))
         when(process.exitValue()) {
-            0 -> true
-            1 -> false
+            0 -> true to echoTime(process.inputStream.bufferedReader().readText())
+            1 -> false to null
             else -> error("ICMP unavailable")
         }
     }
     finally { process.destroy() }
 }
 
-internal data class ScreenEvidence(val fields:DisplayFields,val space:WifiSpace?,val reply:Boolean?=null) {
+internal fun echoTime(output:String)=Regex("""time([=<])([0-9]{1,5}(?:[.,][0-9]{1,4})?)\s*ms""").find(output)?.let {
+    (if(it.groupValues[1]=="<") "<" else "")+it.groupValues[2]+" ms"
+}
+
+internal data class ScreenEvidence(val fields:DisplayFields,val space:WifiSpace?,val reply:Boolean?=null,val latency:String?=null,val delivered:Boolean?=null) {
     fun observations(lang:String)=buildList {
         fun line(labels:String) = add(labels.localized(lang))
         if(fields.ip.isNotBlank() && space!=null) {
@@ -88,6 +92,9 @@ internal data class ScreenEvidence(val fields:DisplayFields,val space:WifiSpace?
         if(space!=null && fields.dns.isNotEmpty() && space.dns.isNotEmpty())
             line(if(fields.dns in space.dns) "DNS matches|DNS 一致|DNS igual|DNS gleich|DNS aynı"
                 else "Different DNS can be normal|DNS 不同也可能正常|DNS distinto puede ser normal|Abweichendes DNS ist möglich|Farklı DNS normal olabilir")
+        if(reply==true && latency!=null) add("Ping · $latency")
+        if(delivered!=null) line(if(delivered) "You confirmed a new delivery.|你确认已收到新内容。|Confirmaste la entrega.|Empfang von dir bestätigt.|Teslimatı doğruladınız."
+            else "Delivery pending. Check sync and account access too.|尚未收到，也请检查同步及账号权限。|Pendiente. Revisa la sincronización.|Ausstehend. Synchronisierung prüfen.|Bekliyor. Eşitlemeyi kontrol edin.")
         if(reply!=null) line(if(reply) "IP replied. Identity unconfirmed.|该地址有响应，设备身份仍需核对。|IP responde. Identidad sin confirmar.|IP antwortet. Identität offen.|IP yanıtladı. Kimlik belirsiz."
             else "No echo. The display may block ping.|未收到回应，设备可能禁用 ping。|Sin respuesta. Puede bloquear ping.|Keine Antwort. Ping eventuell blockiert.|Yanıt yok. Ping engellenebilir.")
     }

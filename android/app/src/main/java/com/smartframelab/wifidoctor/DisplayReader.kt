@@ -67,10 +67,10 @@ private fun sampleScreen(): InputImage {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DisplayReader(d:Doctor, close: () -> Unit) {
+internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var fields by remember { mutableStateOf(d.evidence?.fields ?: DisplayFields()) }
+    var fields by remember { mutableStateOf(initialIp?.let { DisplayFields(ip=it) } ?: d.evidence?.fields ?: DisplayFields()) }
     val space = if(d.hosting) null else context.space(d.activeWifi())
     val lang = reportLanguage()
     var busy by remember { mutableStateOf(false) }
@@ -160,6 +160,14 @@ internal fun DisplayReader(d:Doctor, close: () -> Unit) {
                 if(!fields.advice().startsWith("An address")) Text(tr(fields.advice()), style = MaterialTheme.typography.titleMedium)
                 d.evidence?.takeIf { it.fields==fields && it.space==space }?.let { item ->
                     item.observations(lang).forEach { Text(it) }
+                    Text(uiText("Send a new event or photo from another network. Did it arrive on this display?|从另一个网络发送新日程或照片，日历收到了吗？|Envía un evento o foto desde otra red. ¿Llegó?|Neues Foto oder Termin aus anderem Netz angekommen?|Başka ağdan yeni fotoğraf veya etkinlik geldi mi?"))
+                    Row {
+                        listOf(true,false).forEach { arrived ->
+                            TextButton({ d.evidence=item.copy(delivered=arrived) },enabled=!busy) {
+                                Text(if(arrived) uiText("Received|已收到|Recibido|Erhalten|Alındı") else uiText("Still waiting|还没收到|En espera|Noch offen|Bekliyorum"))
+                            }
+                        }
+                    }
                     if(space?.local(fields.ip)==true && !d.hosting) {
                         Button({
                             busy=true
@@ -168,7 +176,7 @@ internal fun DisplayReader(d:Doctor, close: () -> Unit) {
                                 try {
                                     val ok=echoDisplay(space,item.fields.ip)
                                     if(d.activeWifi()==route && d.evidence==item && context.space(route)==space)
-                                        d.evidence=item.copy(reply=ok)
+                                        d.evidence=item.copy(reply=ok.first,latency=ok.second)
                                 } catch (cancel:CancellationException) { throw cancel }
                                 catch (_:Exception) { message="Network access denied." }
                                 finally { busy=false }

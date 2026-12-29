@@ -40,12 +40,43 @@ internal enum class SearchState(val title:String) {
     }
 }
 
-// No service resolution or connection. Results live only in the open dialog.
+// Resolve one selected advertisement. Never open advertised URLs.
 internal class Nearby(private val context: Context) {
     private val manager=context.getSystemService(NsdManager::class.java)
     private val main=Handler(Looper.getMainLooper())
     private val listeners=mutableListOf<NsdManager.DiscoveryListener>()
-    private val types=mapOf("HTTP" to "_http._tcp","HTTPS" to "_https._tcp","Cast" to "_googlecast._tcp")
+    private val types=mapOf("HTTP" to "_http._tcp","HTTPS" to "_https._tcp","Cast" to "_googlecast._tcp","Device" to "_device-info._tcp","Android TV" to "_androidtvremote2._tcp")
+    private val records=mutableMapOf<Pair<String,String>,NsdServiceInfo>()
+    val addresses=mutableStateMapOf<Pair<String,String>,String>()
+    var pending by mutableStateOf<Pair<String,String>?>(null)
+        private set
+    private var requestId=0
+    @Suppress("DEPRECATION")
+    fun resolve(label:String,name:String) {
+        val key=label to name
+        val record=records[key] ?: return
+        if(pending!=null) return
+        pending=key
+        val id=++requestId
+        fun finish(ip:String?) {
+            main.post {
+                if(id==requestId && pending==key && records[key]===record) {
+                    pending=null
+                    addresses[key]=ip ?: "—"
+                }
+            }
+        }
+        try {
+            manager.resolveService(record,object:NsdManager.ResolveListener {
+                override fun onResolveFailed(info:NsdServiceInfo,error:Int)=finish(null)
+                override fun onServiceResolved(info:NsdServiceInfo) {
+                    val addr=if(Build.VERSION.SDK_INT>=34) info.hostAddresses.firstOrNull { it is java.net.Inet4Address } else info.host
+                    finish(addr?.takeIf { it.isSiteLocalAddress }?.hostAddress)
+                }
+            })
+            main.postDelayed({ if(id==requestId && pending==key) finish(null) },8000)
+        } catch(_:RuntimeException) { finish(null) }
+    }
     private var ssdp: kotlinx.coroutines.Job? = null
     private var generation=0
     val labels get()=types.keys+"SSDP"
@@ -67,6 +98,9 @@ internal class Nearby(private val context: Context) {
     private fun finish() = stop(SearchState.finished(status.values,count))
     fun clear(changed:Boolean=false) {
         stop(if(changed && state!=SearchState.READY) SearchState.CHANGED else SearchState.READY)
+        pending=null
+        addresses.clear()
+        records.clear()
         services.clear()
         status.clear()
         seconds=0
@@ -116,9 +150,16 @@ internal class Nearby(private val context: Context) {
                     checkFailure()
                 }
                 override fun onServiceFound(info:NsdServiceInfo) = update {
-                    if(services[label].orEmpty().size<64) services[label]=services[label].orEmpty()+info.serviceName
+                    if(services[label].orEmpty().size<64) {
+                        records.putIfAbsent(label to info.serviceName,info)
+                        services[label]=services[label].orEmpty()+info.serviceName
+                    }
                 }
                 override fun onServiceLost(info:NsdServiceInfo) = update {
+                    val key=label to info.serviceName
+                    records.remove(key)
+                    addresses.remove(key)
+                    if(pending==key) pending=null
                     services[label]=services[label].orEmpty()-info.serviceName
                 }
             }
@@ -143,6 +184,8 @@ internal class Nearby(private val context: Context) {
     var visible by remember { mutableStateOf(false) }
     if(trigger==null) TextButton({visible=true}) { Text(uiText(lanTitle)) }
     else trigger {visible=true}
+    var target by remember { mutableStateOf<String?>(null) }
+    target?.let { DisplayReader(d,it) { target=null } }
     if(!visible) return
     val nearby=d.nearby
     val context=LocalContext.current
@@ -176,6 +219,9 @@ internal class Nearby(private val context: Context) {
                             else -> tr("Search again")
                         })
                     }
+                    OutlinedButton({visible=false;target=""},Modifier.fillMaxWidth()) {
+                        Text(uiText("Enter IP or read a photo|输入 IP 或识别设置照片|Introducir IP o leer foto|IP eingeben oder Foto lesen|IP gir veya fotoğrafı oku"))
+                    }
                     if(!ready) TextButton({ context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }){ Text(tr("Open Wi-Fi settings")) }
                     if(nearby.state==SearchState.BLOCKED || nearby.state==SearchState.LIMITED) {
                         TextButton({context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+context.packageName)))}) { Text(tr("Check app permissions")) }
@@ -183,7 +229,22 @@ internal class Nearby(private val context: Context) {
                     Text(tr("Services") + " · ${nearby.count}",style=MaterialTheme.typography.titleMedium)
                     nearby.labels.forEach { label ->
                         Text(label+" · "+tr(nearby.status[label] ?: "Ready"))
-                        nearby.services[label].orEmpty().sorted().forEach { name -> Text(name,Modifier.padding(start=16.dp)) }
+                        nearby.services[label].orEmpty().sorted().forEach { name ->
+                            val key=label to name
+                            val ip=if(label=="SSDP") name else nearby.addresses[key]
+                            val local=ip!=null && context.space(d.activeWifi())?.local(ip)==true
+                            TextButton({
+                                if(local) { target=ip; visible=false }
+                                else nearby.resolve(label,name)
+                            },enabled=local || (label!="SSDP" && nearby.pending==null)) {
+                                Text(name.take(90)+when {
+                                    local -> (if(label=="SSDP") "" else " · $ip")+" →"
+                                    nearby.pending==key -> " …"
+                                    ip!=null -> " · —"
+                                    else -> " · IPv4?"
+                                })
+                            }
+                        }
                     }
                     Text(d.model?.getString("name") ?: tr("Check your display"),style=MaterialTheme.typography.titleMedium)
                     Text(if(nearby.count>0) tr("A service name alone cannot identify your model. Send a new photo or event and check that it arrives.")
