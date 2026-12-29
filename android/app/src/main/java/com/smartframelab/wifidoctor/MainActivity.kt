@@ -107,11 +107,12 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     var testingStep by mutableIntStateOf(-1)
         private set
     private val snapshots = mutableStateMapOf<Int,String>()
-    var hosting by mutableStateOf(false)
+    var hosting by mutableStateOf(prefs.getBoolean("hosting",false))
         private set
     fun changeHost(value:Boolean) {
         if (running || value == hosting) return
         hosting = value
+        prefs.edit().putBoolean("hosting",value).apply()
         clearComparison()
     }
     fun stepResult(i:Int) = snapshots[i]
@@ -530,21 +531,28 @@ private fun openLink(context: Context, url: String) {
         TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
     }
     FilledTonalButton({sheet="Calendar"},Modifier.fillMaxWidth()) { Text(tr("Calendar sync test")) }
-    Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+    if(!d.hosting) Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
             Column(Modifier.weight(1f)) {
-                Heading(if(d.hosting) tr("This phone hosts the hotspot") else d.ssid.ifBlank { if(d.connected) tr("Current Wi-Fi") else tr("Wi-Fi offline") })
-                Text(if(d.hosting) tr("Hotspot on this phone · probe skipped") else listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
+                Heading(d.ssid.ifBlank { if(d.connected) tr("Current Wi-Fi") else tr("Wi-Fi offline") })
+                Text(listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›",fontSize=24.sp)
         }
     }
-    if(d.hosting && !d.connected) {
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(d.hosting) Icon(androidx.compose.ui.res.painterResource(R.drawable.tool_hotspot),null,
+            Modifier.padding(end=12.dp).size(24.dp),tint=accent)
+        Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+        Switch(d.hosting,{d.changeHost(it)},enabled=!d.running)
+    }
+    key(d.hosting,d.routeGeneration) { PathPanel(reportLanguage(),d.hosting) }
+    if(d.hosting) {
         Button({d.tab=5},Modifier.fillMaxWidth()) {Text(tr("Record hotspot delivery"))}
     }
-    if (!d.hosting || d.connected) Panel {
+    if (!d.hosting) Panel {
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
             val fraction = d.samples.size.toFloat() / ProbeResult.count
             if (largeType()) {
@@ -592,7 +600,7 @@ private fun openLink(context: Context, url: String) {
         Box(Modifier.weight(1f)) { QuickTool(tr("API test"),R.drawable.tool_api){sheet="Service"} }
         Box(Modifier.weight(1f)) { QuickTool(tr("Network details"),R.drawable.tool_network){sheet="Network"} }
     }
-    if(d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
+    if(!d.hosting && d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) { Heading(tr("Last check  ›")); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
     }
     if(sheet=="Calendar") CalendarTrial(d) {sheet=""}

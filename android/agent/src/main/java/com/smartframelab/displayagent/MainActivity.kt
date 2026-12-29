@@ -180,6 +180,7 @@ private fun DisplayCheck() {
                     Button(onClick = { if (job == null) start() else stop() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(resources.getString(if (job == null) R.string.start else R.string.stop))
                     }
+                    key(manager.activeNetwork) { PathPanel(resources.configuration.locales[0].language) }
                     var counter by remember { mutableIntStateOf(0) }
                     var samples by remember(counter, info) { mutableStateOf(emptyMap<Fact,String>()) }
                     if (job == null) {

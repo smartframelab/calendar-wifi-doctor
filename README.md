@@ -16,6 +16,22 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.9.9-dev · Five-site check
+
+If your phone provides the hotspot, turn on **This phone hosts the hotspot** on the home screen. The setting survives a restart. Turn it off when you go back to home Wi-Fi. The phone checks its own uplink. Run **Check five sites** on Display Agent to see what the calendar can reach.
+
+<p align="center">
+  <a href="docs/screenshots/phone-paths.webp"><img src="docs/screenshots/phone-paths.webp" width="24%" alt="Wi-Fi Doctor on a vivo phone in hotspot host mode"></a>
+  &nbsp;
+  <a href="docs/screenshots/display-paths.webp"><img src="docs/screenshots/display-paths.webp" width="71%" alt="Display Agent on a 10K1 calendar comparing DNS, TCP, TLS and HTTP across five sites"></a>
+</p>
+
+On one hotspot run the calendar received HTTP 200 from Apple and Amazon and 302 from Bing. SmartFrameLab and Google failed during TLS. The display could reach other sites, so resetting its Wi-Fi credentials would have been a poor first step.
+
+- **DNS, TCP and TLS** show milliseconds to resolve the name, connect and negotiate HTTPS. A cross marks the failed stage. A dash means the next stage did not run.
+- **HTTP** shows the response code. Even a redirect or a refusal confirms a reply. A successful HEAD request cannot verify the contents of a page or the delivery of a calendar event.
+- **Privacy**. Only the five-site button contacts all five sites. Each receives a separate HTTPS HEAD request with normal connection metadata, including your public IP. Redirects are disabled. The table stays on that device, separate from the original SmartFrameLab check and QR code.
+
 ### Android 0.9.6-dev prerelease
 
 Both signed APKs require Android 8 or later. Most people only need the phone app.
