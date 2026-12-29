@@ -15,11 +15,14 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.*
 import kotlinx.coroutines.*
 
-internal const val wirelessTitle="Wireless debugging|无线调试|Depuración inalámbrica|Drahtloses Debugging|Kablosuz hata ayıklama"
+internal const val diagnosticTitle="Device diagnostics|设备诊断|Diagnóstico del dispositivo|Gerätediagnose|Cihaz tanısı"
+internal const val wirelessTitle="Wireless|无线|Inalámbrico|Drahtlos|Kablosuz"
+internal const val autoLabel="Reconnect on this Wi-Fi|在此 Wi-Fi 自动重连|Reconectar en esta Wi-Fi|In diesem WLAN wiederverbinden|Bu Wi-Fi ağında tekrar bağlan"
+internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|Gerät vergessen|Cihazı unut"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun WirelessKit(d:Doctor,close:()->Unit) {
-    key(d.activeWifi(),d.hosting,LocalContext.current.space(d.activeWifi()),d.wirelessEpoch) {
+    key(d.routeGeneration,d.activeWifi(),d.hosting,LocalContext.current.space(d.activeWifi()),d.wirelessEpoch) {
         WirelessPanel(d,close)
     }
 }
@@ -41,14 +44,27 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     var failure by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    var foreground by remember { mutableStateOf(owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED)==true) }
+    var remembered by remember { mutableStateOf<RememberedDisplay?>(null) }
+    var auto by remember { mutableStateOf(!d.hasSaved || d.remembered.automatic) }
+    var restore by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf(false) }
+    val route=remember(network,space) { ctx.routeId(network,space) }
     var done by remember { mutableStateOf(false) }
 
     DisposableEffect(owner,network,space) {
-        val stop=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP && (d.paired || d.sheet.startsWith("Wireless"))) d.disconnect() }
+        val stop=LifecycleEventObserver { _,event ->
+            if(event==Lifecycle.Event.ON_START) foreground=true
+            if(event==Lifecycle.Event.ON_STOP) {
+                foreground=false
+                if(d.paired || d.reconnecting || d.sheet.startsWith("Wireless")) d.disconnect(manual=false)
+            }
+        }
         owner?.lifecycle?.addObserver(stop)
         onDispose {
             owner?.lifecycle?.removeObserver(stop)
             session?.let { old -> Thread { runCatching { old.close() } }.start() }
+            d.reconnecting=false
             d.wirelessTarget=""
             d.paired=false
             d.linked=null
@@ -62,32 +78,47 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
         }
     }
 
-    LaunchedEffect(visible,session,busy) {
-        if(!visible && !busy) {
-            code=""
-            confirm=false
-            if(session!=null) {
-                kotlinx.coroutines.delay(300000)
-                d.disconnect()
+    LaunchedEffect(visible) {
+        if(!visible) { code=""; confirm=false }
+        else if(session==null && remembered==null) ip=d.evidence?.fields?.ip.orEmpty()
+    }
+    LaunchedEffect(foreground,route) {
+        if(!foreground || session!=null || !d.hasSaved || space==null) return@LaunchedEffect
+        val saved=withContext(Dispatchers.IO) { runCatching { d.remembered.load() }.getOrNull() }
+        if(saved==null) {
+            saveError=true
+            return@LaunchedEffect
+        }
+        if(busy || session!=null || !d.hasSaved || code.isNotEmpty()) return@LaunchedEffect
+        remembered=saved
+        ip=saved.ip
+        port=saved.port.toString()
+        restore=resumeAllowed(d.remembered.automatic,saved.route,route,space,ip,saved.port,d.evidence?.fields?.ip.orEmpty())
+    }
+    LaunchedEffect(session,foreground) {
+        val link=session ?: return@LaunchedEffect
+        if(!foreground) return@LaunchedEffect
+        while(isActive) {
+            delay(5000)
+            if(!busy && info!=null && !link.isConnected) {
+                d.disconnect(manual=false)
+                break
             }
         }
-    }
-    if(!visible) return
-    LaunchedEffect(Unit) {
-        if(!d.paired) ip=d.evidence?.fields?.ip.orEmpty()
     }
     val pairError=uiText("Pairing failed. Open a fresh code and check the pairing port.|配对失败，请重新获取配对码并核对配对端口。|Solicita otro código y revisa el puerto.|Neuen Code anfordern und Kopplungsport prüfen.|Yeni kod alın ve eşleme bağlantı noktasını kontrol edin.")
     val linkError=uiText("Check the connection port and retry.|连接失败，请核对无线调试主页的端口后重试。|Revisa el puerto y reintenta.|Port prüfen und erneut versuchen.|Bağlantı noktasını kontrol edip tekrar deneyin.")
     val readError=uiText("Connected. Could not read display details. Retry the check.|已连接，但读取设备信息失败。请重试检查。|Conectado. Reintenta la lectura.|Verbunden. Gerätedaten erneut abrufen.|Bağlandı. Cihaz bilgilerini yeniden okuyun.")
     val installError=uiText("Check the Agent version on the display before retrying.|安装结果未确认，请先在日历上查看 Agent 版本。|Comprueba la versión en la pantalla antes de repetir.|Vor erneutem Versuch Version am Display prüfen.|Tekrar denemeden önce sürümü kontrol edin.")
-    val paired=pairPort!=null
+    val paired=pairPort!=null || remembered!=null
     val mismatch=d.evidence?.fields?.ip?.let { it.isNotEmpty() && it!=ip }==true
     val valid=!mismatch && wirelessEndpoint(space,ip,port,pairPort)
     val ready=valid && (paired || code.length==6)
-    fun runStep(install:Boolean=false) {
+    fun runStep(install:Boolean=false,save:Boolean=auto) {
         if(busy || !ready) return
         val target=ip
         val number=port.toInt()
+        val peer=remembered
         val pin=code
         code=""
         failure=""
@@ -100,7 +131,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
             try {
                 val result=withTimeout(if(install) 90000L else 25000L) {
                     runInterruptible(Dispatchers.IO) {
-                        val link=current ?: WirelessSession().also { client=it }
+                        val link=current ?: (peer?.let { WirelessSession(it.identity) } ?: WirelessSession()).also { client=it }
                         check(network!=null && ctx.space(network)==space && space?.local(target)==true)
                         when {
                             install -> link.installConfirmed(ctx,requireNotNull(prior))
@@ -110,7 +141,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                                     check(link.connect(target,number))
                                 }
                                 connected=true
-                                link.inspect(ctx)
+                                link.inspect(ctx).also { check(peer==null || peer.model==it.model) }
                             }
                             else -> {
                                 check(link.pair(target,number,pin))
@@ -120,6 +151,20 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                     }
                 }
                 check(network==d.activeWifi() && space==ctx.space(network) && !d.hosting)
+                if(result!=null && !install && save) {
+                    val record=RememberedDisplay(target,number,result.model,route,requireNotNull(client).identity)
+                    val saved=withContext(Dispatchers.IO) {
+                        runCatching { d.remembered.seal(record) }.getOrNull()
+                    }
+                    ensureActive()
+                    saveError=saved==null
+                    if(saved!=null) {
+                        d.remembered.save(saved)
+                        remembered=record
+                        d.hasSaved=true
+                    }
+                }
+                ensureActive()
                 session=client
                 d.wirelessTarget=target
                 d.paired=true
@@ -146,12 +191,20 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 if(!retry) {
                     session=null
                     pairPort=null
-                    port=""
+                    if(peer==null) port=""
                 }
                 info=null
-            } finally { busy=false }
+            } finally { if(isActive) { busy=false;d.reconnecting=false } }
         }
     }
+    LaunchedEffect(restore) {
+        if(restore && foreground && ready && !busy && session==null && d.remembered.automatic) {
+            restore=false
+            d.reconnecting=true
+            runStep()
+        }
+    }
+    if(!visible) return
     LaunchedEffect(d.sheet) {
         when(d.sheet) {
             "WirelessCheck" -> if(info!=null && !busy) runStep()
@@ -167,13 +220,24 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true),
         properties=ModalBottomSheetProperties(securePolicy=SecureFlagPolicy.SecureOn)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Heading(uiText(wirelessTitle))
-            if(info==null) Text(uiText("Use a trusted Wi-Fi network. Turn off wireless debugging and forget this phone on the display when finished.|请使用可信 Wi-Fi。完成后在日历上忘记此手机并关闭无线调试。|Usa una red de confianza. Al terminar, olvida el teléfono y desactiva la depuración.|Vertrautes WLAN verwenden. Danach Telefon entfernen und Debugging ausschalten.|Güvenilir Wi-Fi kullanın. Bitince telefonu unutun ve hata ayıklamayı kapatın."))
+            Heading(uiText(diagnosticTitle)+" · "+uiText(wirelessTitle))
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Text(uiText(autoLabel),Modifier.weight(1f))
+                Switch(auto,{ enabled ->
+                    auto=enabled
+                    if(d.hasSaved) d.remembered.automatic=enabled
+                    if(enabled && info!=null && !d.hasSaved) runStep(save=true)
+                },enabled=!busy)
+            }
+            if(auto && !paired) Text(uiText("Save this pairing on this phone. The six digits are never saved.|仅在手机上保存配对身份，不保存六位配对码。|Se guarda la vinculación, nunca el código.|Kopplung lokal speichern, ohne Code.|Eşleme telefonda saklanır, kod saklanmaz."))
+            if(saveError) Text(uiText("Could not restore or save pairing.|无法恢复或保存配对，请重新配对。|No se pudo guardar la vinculación.|Kopplung nicht verfügbar.|Eşleme kaydedilemedi."))
+            if(remembered!=null && info==null) Text(remembered!!.model+" · "+uiText("Saved. Check the current port.|已记住，请核对当前连接端口。|Comprueba el puerto actual.|Aktuellen Port prüfen.|Geçerli bağlantı noktasını kontrol edin."))
+            if(info==null && !paired) Text(uiText("Use your own display on trusted Wi-Fi. To revoke access, forget this phone on the display.|仅在可信 Wi-Fi 下连接自己的设备。要撤销授权，请在日历上忘记此手机。|Usa tu pantalla en una red de confianza. Para revocar el acceso, olvida este teléfono en la pantalla.|Nur das eigene Display im vertrauten WLAN verbinden. Zum Widerrufen das Telefon am Display entfernen.|Kendi ekranınızı güvenilir Wi-Fi üzerinden bağlayın. Erişimi iptal etmek için ekranınızda bu telefonu unutun."))
             if(space==null) Text(uiText("Join the display’s Wi-Fi first.|请先让手机和日历连接同一 Wi-Fi。|Conéctate a la misma red.|Mit demselben WLAN verbinden.|Aynı Wi-Fi ağına bağlanın."))
             else if(info==null) {
                 if(!paired) Text("1 / 2 · Android 11+\n"+uiText("Display → Developer options → Wireless debugging → Pair device with pairing code|日历 → 开发者选项 → 无线调试 → 使用配对码配对设备|Opciones de desarrollador → Depuración inalámbrica → Vincular con código|Entwickleroptionen → Drahtloses Debugging → Mit Code koppeln|Geliştirici seçenekleri → Kablosuz hata ayıklama → Kodla eşleştir"))
-                else Text("2 / 2 · "+uiText("Return to Wireless debugging. Use the port beside IP address & port.|返回日历的无线调试主页，填写「IP 地址和端口」最后的端口号。|Vuelve a Depuración inalámbrica y usa el puerto junto a la IP.|Zurück zum drahtlosen Debugging. Port neben der IP eingeben.|Kablosuz hata ayıklamaya dönüp IP yanındaki bağlantı noktasını girin."))
-                OutlinedTextField(ip,{ip=it.take(15)},Modifier.fillMaxWidth(),enabled=!busy&&!paired,singleLine=true,label={Text("IPv4")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+                else if(remembered==null) Text("2 / 2 · "+uiText("Return to Wireless debugging. Use the port beside IP address & port.|返回日历的无线调试主页，填写「IP 地址和端口」最后的端口号。|Vuelve a Depuración inalámbrica y usa el puerto junto a la IP.|Zurück zum drahtlosen Debugging. Port neben der IP eingeben.|Kablosuz hata ayıklamaya dönüp IP yanındaki bağlantı noktasını girin."))
+                OutlinedTextField(ip,{ip=it.take(15)},Modifier.fillMaxWidth(),enabled=!busy && (!paired || remembered!=null && info==null),singleLine=true,label={Text("IPv4")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
                 OutlinedTextField(port,{port=it.filter { c->c in '0'..'9' }.take(5)},Modifier.fillMaxWidth(),enabled=!busy,singleLine=true,
                     label={Text(if(paired) uiText("Connection port|连接端口|Puerto de conexión|Verbindungsport|Bağlantı noktası") else uiText("Pairing port|配对端口|Puerto de vinculación|Kopplungsport|Eşleme noktası"))},
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -197,6 +261,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
             }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(paired) Button(close,Modifier.fillMaxWidth(),enabled=!busy) { Text(tr("Done")) }
+            if(d.hasSaved) TextButton({d.forgetDisplay()},enabled=!busy) { Text(uiText(forgetLabel)) }
             TextButton({d.disconnect()}) { Text(if(paired || busy) end else tr("Done")) }
         }
     }

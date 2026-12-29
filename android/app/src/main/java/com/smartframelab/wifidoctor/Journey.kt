@@ -13,3 +13,5 @@ internal fun List<Page>.visit(page:Page):List<Page> = when {
     page in this -> take(indexOf(page)+1)
     else -> this+page
 }
+
+internal fun usbFirst(wirelessConnected:Boolean,usbAttached:Boolean)=usbAttached && !wirelessConnected

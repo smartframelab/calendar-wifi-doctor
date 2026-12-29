@@ -49,7 +49,7 @@ internal fun Context.bundledAgent(file:File):String {
     val manager=context.getSystemService(UsbManager::class.java)
     val lang=reportLanguage()
     var refresh by remember { mutableIntStateOf(0) }
-    val devices=remember(refresh) { manager?.deviceList?.values?.toList().orEmpty() }
+    val devices=remember(refresh) { manager?.deviceList?.values?.sortedByDescending(::androidUsb).orEmpty() }
     var status by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     var selected by remember { mutableStateOf<android.hardware.usb.UsbDevice?>(null) }
@@ -118,7 +118,7 @@ internal fun Context.bundledAgent(file:File):String {
     }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Heading(uiText(usbTitle))
+            Heading(uiText(diagnosticTitle)+" · USB")
             if(bundled) Text("Display Agent · "+when(verified) {
                 "" -> "…"
                 "×" -> uiText("Invalid signature|签名校验失败|Firma inválida|Signatur ungültig|Geçersiz imza")
@@ -202,3 +202,35 @@ private suspend fun Context.sendAgent(device:android.hardware.usb.UsbDevice,onPr
             }
         } finally { file.delete() }
     }
+
+internal fun androidUsb(device:android.hardware.usb.UsbDevice) =
+    (0 until device.interfaceCount).any { i ->
+        val usb=device.getInterface(i)
+        interfaceName(usb.interfaceClass,usb.interfaceSubclass,usb.interfaceProtocol)=="ADB"
+    }
+
+@Composable internal fun ObserveUsb(d:Doctor) {
+    val context=LocalContext.current
+    DisposableEffect(context) {
+        fun refresh() {
+            val devices=runCatching {
+                context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty().filter(::androidUsb)
+            }.getOrDefault(emptyList())
+            d.usbDisplay=when(devices.size) {
+                0 -> null
+                1 -> devices.first().productName?.take(40) ?: "USB"
+                else -> "USB × ${devices.size}"
+            }
+        }
+        val receiver=object:BroadcastReceiver() {
+            override fun onReceive(c:Context,intent:Intent) = refresh()
+        }
+        val filter=IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED).apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if(Build.VERSION.SDK_INT>=33) context.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(receiver,filter)
+        refresh()
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+}

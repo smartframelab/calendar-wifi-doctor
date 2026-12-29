@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WirelessTest {
+    @Test fun reloadAuthorizedClient() {
+        val original=okhttp3.tls.HeldCertificate.Builder().rsa2048().commonName("test").build()
+        val restored=okhttp3.tls.HeldCertificate.decode(original.certificatePem()+original.privateKeyPkcs8Pem())
+        assertEquals(original.certificate,restored.certificate)
+        assertArrayEquals(original.keyPair.private.encoded,restored.keyPair.private.encoded)
+    }
     private val wifi=WifiSpace("192.168.1.4",24,"192.168.1.1",emptySet(),"wlan0")
     @Test fun onlyExplicitLocalPeer() {
         val ip="192.168.1.20"
@@ -75,5 +81,25 @@ class DisplayHealthTest {
         assertFalse(agent.canInstall)
         assertFalse(agent.copy(installed=21).current)
         assertFalse(agent.copy(installed=null,bundled=null).current)
+    }
+}
+
+class ReconnectTest {
+    private val space=WifiSpace("192.168.1.3",24,"192.168.1.1",emptySet(),"wlan0")
+    @Test fun automaticOnlyForTheRememberedTargetAndRoute() {
+        fun allow(enabled:Boolean=true,route:String="wifi",ip:String="192.168.1.4",port:Int=36002,selected:String="")=
+            resumeAllowed(enabled,"wifi",route,space,ip,port,selected)
+        assertTrue(allow())
+        assertFalse(allow(enabled=false))
+        assertFalse(allow(route="different"))
+        assertFalse(allow(ip=space.gateway))
+        assertFalse(allow(port=5555))
+        assertFalse(allow(selected="192.168.1.10"))
+        assertFalse(resumeAllowed(true,"","",space,"192.168.1.4",32000,""))
+    }
+    @Test fun preferConnectedOverMerelyAttached() {
+        assertTrue(usbFirst(false,true))
+        assertFalse(usbFirst(true,true))
+        assertFalse(usbFirst(false,false))
     }
 }

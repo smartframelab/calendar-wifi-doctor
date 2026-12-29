@@ -26,9 +26,9 @@ internal data class WirelessInfo(val model:String,val android:String,val install
     val canInstall get() = bundled!=null && (installed==null || installed<bundled)
 }
 
-// The private key exists only for the foreground session.
-internal class WirelessSession : AbsAdbConnectionManager() {
-    private val identity=HeldCertificate.Builder().rsa2048().commonName("SmartFrameLab Wi-Fi Doctor").build()
+internal class WirelessSession(
+    val identity:HeldCertificate=HeldCertificate.Builder().rsa2048().commonName("SmartFrameLab Wi-Fi Doctor").build()
+) : AbsAdbConnectionManager() {
     override fun getPrivateKey()=identity.keyPair.private
     override fun getCertificate()=identity.certificate
     override fun getDeviceName()="SmartFrameLab Wi-Fi Doctor"

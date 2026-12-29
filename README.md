@@ -16,9 +16,17 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.2-dev · Device diagnostics
+
+Open **Devices → Device diagnostics**. A live wireless connection comes first. If the phone detects a USB debugging interface and there is no live wireless connection, USB comes first. You can switch between Wireless and USB. A cable alone does not grant permission. Connect the display directly to a USB host phone and approve access when prompted.
+
+**Wireless** keeps the connection open as you switch tabs. Closing the panel no longer starts a five-minute timer. The connection closes in the background. With **Reconnect on this Wi-Fi** enabled, returning to the foreground tries the last authorized endpoint on the same Android network and phone route. The display must still allow wireless debugging. If the port changes, enter the new connection port. After a network change, reconnect manually.
+
+Previous versions kept the pairing identity in memory, so pair once after upgrading. The phone encrypts one saved client identity and connection details using Android Keystore. It never saves the pairing code or installs software automatically. **Disconnect** pauses automatic reconnection. **Forget display** removes the saved record. To revoke access, also forget the phone in the display’s Wireless debugging settings.
+
 ### Android 0.11.1-dev · Diagnose the display over Wi-Fi
 
-On your own display, enable Android Wireless debugging. In **Devices → Wireless diagnosis & Agent**, pair and connect with the two ports shown by Android. The first check starts when the connection opens. Select **Check display now** to refresh it. No separate IP form or Agent installation is required for these readings.
+On your own display, enable Android Wireless debugging. In **Devices → Device diagnostics → Wireless**, pair and connect with the two ports shown by Android. The first check starts when the connection opens. Select **Check display now** to refresh it. No separate IP form or Agent installation is required for these readings.
 
 The phone reads the display’s Wi-Fi association, frequency, signal level, reported link rate, Android internet validation, clock offset and automatic time setting where supported. Link rate is not download speed. Android validation cannot prove calendar delivery. Unsupported readings stay unavailable. Report includes the live summary while connected.
 
@@ -32,7 +40,7 @@ The phone APK includes the signed Display Agent 0.10.2-dev. The connected screen
 - **Tools** groups network checks, calendar tests and device access. Use the gear in the upper right for language, appearance, history and About.
 - **Report** collects observations. Choose **Continue diagnosis** to return to Check. Record home and hotspot outcomes in the comparison before changing networks. Live address checks expire when the network changes.
 
-For wireless debugging, tap **Done** after pairing to keep the session available across foreground tabs. Tap **Disconnect** to end it. Leaving the app, changing networks or leaving the connection sheet closed for five minutes ends the session. Only use this on a trusted network. The 0.11.0-dev build used an optional signed offline asset.
+In 0.11.0-dev, tap **Done** after pairing to keep the session available across foreground tabs. Tap **Disconnect** to end it. Leaving the app, changing networks or leaving the connection sheet closed for five minutes ends the session. Only use this on a trusted network. The 0.11.0-dev build used an optional signed offline asset.
 
 ### Android 0.10.2-dev · Find a display and check delivery
 
@@ -46,7 +54,7 @@ If Display Agent is already installed, **System settings** on the display opens 
 
 For your own Android 11+ calendar with **Wireless debugging** in Developer options. The phone and display need the same trusted Wi-Fi. No USB cable, Shizuku or preinstalled Agent is required. Debugging grants broad device access. Skip it on shared or managed displays.
 
-1. On the display open **Wireless debugging → Pair device with pairing code**. On the phone open **Devices → Wireless diagnosis & Agent**. Enter the private IPv4 address, pairing port and six digits there. Keep the code private.
+1. On the display open **Wireless debugging → Pair device with pairing code**. On the phone open **Devices → Device diagnostics → Wireless**. Enter the private IPv4 address, pairing port and six digits there. Keep the code private.
 2. Return to the main **Wireless debugging** screen on the display. Enter its **connection port** on the phone. This second port differs from the pairing port. Verify the model and Android release before continuing.
 3. The phone checks the Display Agent version code. If a newer verified bundle is available or the app is absent, confirm installation separately. In 0.11.1-dev the current version also has a reinstall action. Check the app on the display if the connection drops.
 4. Disconnect, forget the phone on the display and disable wireless debugging. In 0.10.x closing the sheet discards the session key. Pair again for another session.
@@ -384,6 +392,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.2 | Android development | Device diagnostics, connected-first transport selection and optional wireless reconnection. |
 | 0.11.1 | Android development | Built-in signed Agent, explicit reinstall and wireless display diagnostics. |
 | 0.11.0 | Android development | Four main destinations, guided checks, grouped tools and foreground wireless sessions. Synchronized measurements remain open. |
 | Field validation | Open | [Run a multi-brand calendar and network test](docs/field-validation.md) before recommending these builds. |

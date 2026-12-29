@@ -146,7 +146,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         stop()
         cancelService()
         clearComparison()
-        disconnect()
+        forgetDisplay()
         nearby.clear()
         diagnosticEpoch++
         spots.clear()
@@ -174,7 +174,18 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal var paired by mutableStateOf(false)
     internal var linked by mutableStateOf<WirelessInfo?>(null)
     internal var wirelessEpoch by mutableIntStateOf(0)
-    internal fun disconnect() {
+    internal val remembered=RememberedStore(app)
+    internal var hasSaved by mutableStateOf(remembered.available)
+    internal var reconnecting by mutableStateOf(false)
+    internal var usbDisplay by mutableStateOf<String?>(null)
+    internal fun forgetDisplay() {
+        remembered.forget()
+        hasSaved=false
+        disconnect()
+    }
+    internal fun disconnect(manual:Boolean=true) {
+        if(manual && hasSaved) remembered.automatic=false
+        reconnecting=false
         if(sheet.startsWith("Wireless")) sheet=""
         wirelessTarget=""
         wirelessEpoch++
@@ -300,7 +311,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
-            if(paired || sheet.startsWith("Wireless")) disconnect()
+            if(paired || sheet.startsWith("Wireless")) disconnect(manual=false)
             archiveAddress()
             serviceSummary = null
             stabilitySummary = null
@@ -462,6 +473,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                         if(d.page==Page.SETTINGS) ThemeMenu(d)
                         else IconButton({d.go(Page.SETTINGS)}) { Icon(Icons.Default.Settings,tr("Open settings")) }
                     }
+                    if(d.reconnecting) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if(d.paired) Row(verticalAlignment=Alignment.CenterVertically) {
                         TextButton({d.sheet="Wireless"},Modifier.weight(1f)) {
                             Text(d.linked?.let { it.model+" · Android "+it.android } ?: uiText("Paired · Connect|已配对 · 继续连接|Vinculado · Conectar|Gekoppelt · Verbinden|Eşlendi · Bağlan"))

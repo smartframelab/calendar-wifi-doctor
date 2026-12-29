@@ -25,15 +25,15 @@ internal const val newTarget="Start with another display|更换设备并重新�
 }
 
 @Composable internal fun JourneyPanel(d:Doctor) {
-    if(d.paired) {
+    if(d.paired || d.usbDisplay!=null || d.hasSaved) {
         Panel {
-            WirelessActions(d)
+            ConnectionChoices(d)
             if(d.linked!=null) {
                 TextButton({d.go(Page.REPORT)}) { Text(tr("Preview report")) }
                 TextButton({d.go(Page.HOTSPOT)}) { Text(tr("Compare with a hotspot")) }
             }
         }
-        return
+        if(d.paired) return
     }
     val item=d.evidence
     val next=nextStep(d.hosting,d.task==2,d.answers[0],d.answers[1],item!=null,item?.delivered ?: d.previousDelivery)
@@ -68,6 +68,8 @@ internal const val newTarget="Start with another display|更换设备并重新�
         }
         if(item?.delivered!=null) TextButton({ d.sheet="Display" }) { Text(uiText("Edit result|修改送达记录|Editar resultado|Ergebnis ändern|Sonucu düzenle")) }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            if(!d.paired && !d.hasSaved && d.usbDisplay==null)
+                TextButton({d.go(Page.DEVICES)}) { Text(uiText(diagnosticTitle)+" · "+uiText(wirelessTitle)+" / USB") }
             if(next==Next.ADDRESS) NearbyLink(d)
             if(next!=Next.HOTSPOT) TextButton({d.go(Page.HOTSPOT)}) { Text(tr("Compare with a hotspot")) }
         }
@@ -77,16 +79,14 @@ internal const val newTarget="Start with another display|更换设备并重新�
 @Composable internal fun DeviceActions(d:Doctor) {
     var reset by remember { mutableStateOf(false) }
     Panel {
-        if(d.linked==null) Heading(d.model?.getString("name") ?: tr("My display"))
-        WirelessActions(d)
+        ConnectionChoices(d)
         d.model?.let { Text(it.bands()); DetailLink(tr("View model details"),d.web) }
         d.evidence?.fields?.ip?.takeIf { it.isNotEmpty() }?.let { Text("IPv4 · $it") }
         if(!d.paired) FilledTonalButton({d.sheet="Display"},Modifier.fillMaxWidth()) { Text(uiText(checkIp)) }
         if(!d.paired) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             NearbyLink(d)
-            TextButton({ d.sheet="USB" }) { Text(uiText(usbTitle)) }
         }
-        if(d.index>=0 || d.evidence!=null || d.paired || d.receipt!=null || d.answers.any { it!=0 })
+        if(d.index>=0 || d.evidence!=null || d.paired || d.hasSaved || d.receipt!=null || d.answers.any { it!=0 })
             TextButton({reset=true}) { Text(uiText(newTarget)) }
     }
     if(reset) AlertDialog(onDismissRequest={reset=false},title={Text(uiText(newTarget))},
@@ -142,10 +142,33 @@ internal fun WirelessInfo.actionLabel()=when {
             Text(uiText(device.actionLabel())+" · "+device.version)
         }
     } else {
-        Button({d.sheet="Wireless"},Modifier.fillMaxWidth()) {
-            Text(if(d.paired) uiText("Connect and check|连接并检查|Conectar y comprobar|Verbinden und prüfen|Bağlan ve kontrol et")
-                else uiText("Wireless diagnosis & Agent|无线诊断与安装 Agent|Diagnóstico inalámbrico y Agent|WLAN-Diagnose und Agent|Kablosuz tanı ve Agent"))
+        Button({d.sheet="Wireless"},Modifier.fillMaxWidth(),enabled=!d.reconnecting) {
+            Text(when {
+                d.reconnecting -> uiText("Reconnecting…|正在重连…|Reconectando…|Verbinde…|Bağlanıyor…")
+                d.paired -> uiText("Connect and check|连接并检查|Conectar y comprobar|Verbinden und prüfen|Bağlan ve kontrol et")
+                d.hasSaved -> uiText("Reconnect display|重新连接设备|Reconectar pantalla|Erneut verbinden|Yeniden bağlan")
+                else -> uiText("Pair display|配对设备|Vincular pantalla|Display koppeln|Ekranı eşleştir")
+            })
         }
-        if(!d.paired) Text(uiText("Pair with the display to check Wi-Fi and install the bundled Agent offline.|先配对并连接日历，即可读取 Wi-Fi 状态或离线安装内置 Agent。|Vincula la pantalla para comprobar Wi-Fi e instalar Agent.|Display koppeln, WLAN prüfen und Agent offline installieren.|Wi-Fi denetimi ve çevrimdışı Agent kurulumu için eşleştirin."),style=MaterialTheme.typography.bodySmall)
     }
+}
+
+@Composable private fun ConnectionChoices(d:Doctor) {
+    Heading(uiText(diagnosticTitle))
+    val usb=d.usbDisplay
+    val preferUsb=usbFirst(d.linked!=null,usb!=null)
+    var selectUsb by remember(preferUsb,d.linked!=null) { mutableStateOf(preferUsb) }
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        for(isUsb in listOf(preferUsb,!preferUsb)) {
+            val label=if(isUsb) "USB" else uiText(wirelessTitle)
+            val present=if(isUsb) usb!=null else d.linked!=null
+            FilterChip(selected=selectUsb==isUsb,onClick={selectUsb=isUsb},border=null,
+                shape=RoundedCornerShape(20.dp),label={Text(label+if(present && !isUsb) " ✓" else "")},
+                colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.background))
+        }
+    }
+    if(selectUsb) {
+        Text(usb ?: uiText("Connect the display to this phone by USB.|请用数据线将日历直接连接到手机。|Conecta la pantalla al móvil por USB.|Display per USB mit dem Telefon verbinden.|Ekranı USB ile telefona bağlayın."))
+        Button({d.sheet="USB"},Modifier.fillMaxWidth()) { Text(uiText(usbTitle)) }
+    } else WirelessActions(d)
 }

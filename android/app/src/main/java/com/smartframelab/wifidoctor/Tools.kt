@@ -31,7 +31,7 @@ internal fun Tools(d: Doctor) {
             }
             if(expanded==index) {
                 actions.forEach { (label,id) ->
-                    TextButton({d.sheet=id},Modifier.fillMaxWidth()) {
+                    TextButton({if(id=="Devices") d.go(Page.DEVICES) else d.sheet=id},Modifier.fillMaxWidth()) {
                         Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
                         Text("›")
                     }
@@ -49,11 +49,12 @@ internal fun Tools(d: Doctor) {
         tr("Calendar sync test") to "Calendar",tr("Check an ICS file") to "ICS",tr("Import display result") to "Receipt"))
     group(2,uiText("Device access|设备连接与维护|Acceso al dispositivo|Gerätezugriff|Cihaz erişimi"),
         uiText(wirelessTitle)+" · USB · Bluetooth",listOf(
-        uiText(wirelessTitle) to "Wireless",uiText(usbTitle) to "USB",tr("Bluetooth services") to "BLE"))
+        uiText(diagnosticTitle) to "Devices",tr("Bluetooth services") to "BLE"))
     SignalPanel(d)
 }
 
 @Composable internal fun ActiveSheet(d:Doctor) {
+    ObserveUsb(d)
     val sheet=d.sheet
     WirelessKit(d) { d.sheet="" }
     if(sheet.startsWith("Wireless")) return
