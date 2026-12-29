@@ -1,7 +1,7 @@
 <resources>
     <string name="system">Systemsprache</string>
     <string name="title">Display prüfen</string>
-    <string name="description">Dieses Display sendet drei HTTPS-Anfragen an SmartFrameLab. Netzwerkname, Zeitzone und freier Speicher stehen nicht im Code.</string>
+    <string name="description">Drei HTTPS-Anfragen an SmartFrameLab senden. IP-Adressen und DNS bleiben auf diesem Gerät.</string>
     <string name="start">Prüfung starten</string>
     <string name="stop">Stoppen</string>
     <string name="clear">Ergebnis löschen</string>

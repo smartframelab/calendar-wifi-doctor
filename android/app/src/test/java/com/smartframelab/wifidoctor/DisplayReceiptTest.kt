@@ -66,3 +66,33 @@ class DisplayReceiptTest {
         assertEquals(3,result.verified)
     }
 }
+
+class DetailedReceiptTest {
+    @Test fun acDisplayWithoutBatteryDoesNotReportEmptyBattery() {
+        assertEquals("none", batteryReading(false,0,100))
+        assertEquals("无电池",mapOf(Fact.Power to "none").reportRows("zh").single().second)
+        assertEquals("0%",batteryReading(true,0,100))
+        assertEquals("50%",batteryReading(true,10,20))
+        assertNull(batteryReading(true,-1,0))
+    }
+
+    @Test fun detailsStayLocalAndUseSameReplayProtection() {
+        val base=DisplayReceipt.createAgent(listOf(31,44),null,"W",24,-28)
+        val snapshot=mapOf(Fact.Model to "10K1",Fact.Screen to "1280×800 / 60 Hz",Fact.Samples to "31 / - / 44")
+        val code=requireNotNull(DetailCode.encode(base,snapshot))
+        val matrix=QRCodeWriter().encode(code, BarcodeFormat.QR_CODE,540,540)
+        val raster=IntArray(540*540){if(matrix[it%540,it/540]) 0xff000000.toInt() else -1}
+        val item=requireNotNull(DisplayReceipt.parse(decodeReceipt(raster,540,540)))
+        assertEquals(snapshot,item.details)
+        assertFalse(item.description().contains("10K1"))
+        val history=ReceiptHistory()
+        assertTrue(history.accept(item))
+        assertFalse(history.accept(requireNotNull(DisplayReceipt.parse(base))))
+        assertNull(DisplayReceipt.parse(code+"!"))
+        assertNull(DisplayReceipt.parse(code.replace("SFL2:A","SFL2:W")))
+        assertNull(DisplayReceipt.parse(code+"A".repeat(769)))
+        assertNull(DisplayReceipt.parse(code,item.timestamp+600))
+        assertNull(DisplayReceipt.parse(code.substringBeforeLast(':')+":AA"))
+        assertTrue(requireNotNull(DisplayReceipt.parse(base)).details.isEmpty())
+    }
+}

@@ -1,7 +1,7 @@
 <resources>
     <string name="system">System language</string>
     <string name="title">Check this display</string>
-    <string name="description">Run three HTTPS checks to SmartFrameLab from this display. Network name, time zone and free space stay off the code.</string>
+    <string name="description">Check this display with three HTTPS requests to SmartFrameLab. IP addresses and DNS stay on this device.</string>
     <string name="start">Run check</string>
     <string name="stop">Stop</string>
     <string name="clear">Clear result</string>

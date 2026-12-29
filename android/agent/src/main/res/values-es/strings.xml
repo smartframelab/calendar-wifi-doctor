@@ -1,7 +1,7 @@
 <resources>
     <string name="system">Idioma del sistema</string>
     <string name="title">Comprobar esta pantalla</string>
-    <string name="description">Esta pantalla enviará tres solicitudes HTTPS a SmartFrameLab. El código omite el nombre de red, la zona horaria y el espacio libre.</string>
+    <string name="description">Envía tres solicitudes HTTPS a SmartFrameLab. Las direcciones IP y los DNS se quedan en este dispositivo.</string>
     <string name="start">Iniciar prueba</string>
     <string name="stop">Detener</string>
     <string name="clear">Borrar resultado</string>

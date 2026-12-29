@@ -1,5 +1,6 @@
 package com.smartframelab.displayagent
 
+import com.smartframelab.wifidoctor.*
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -8,7 +9,6 @@ import android.net.Network
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -225,7 +225,7 @@ private fun LanguageMenu(res: Resources, current: String, select: (String) -> Un
 @Composable
 private fun DeviceInfoPanel(res: Resources, info: DeviceInfo) {
     val unknown = res.getString(R.string.unknown)
-    val context = LocalContext.current
+    val lang = res.configuration.locales[0].language
     val data = buildList {
         add(R.string.network to when (info.transport) {
             "W" -> "Wi-Fi"
@@ -241,18 +241,23 @@ private fun DeviceInfoPanel(res: Resources, info: DeviceInfo) {
             })
             add(R.string.signal to (info.dbm?.let { "$it dBm" } ?: unknown))
         }
-        add(R.string.zone to info.zone)
-        add(R.string.space to (info.bytesFree?.let { Formatter.formatShortFileSize(context, it) } ?: unknown))
+
     }
     Surface(shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(res.getString(R.string.info), style = MaterialTheme.typography.titleMedium)
-            data.forEach { (key, value) ->
+            val rows = data.map { res.getString(it.first) to it.second } +
+                info.snapshot.facts.reportRows(lang) +
+                info.snapshot.local.filterNot { it.first == "RSSI" || it.first.startsWith("Network|") }
+                    .map { it.first.localized(lang) to it.second.localized(lang) }
+            SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.forEach { (key, value) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(res.getString(key), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(key, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(value, Modifier.weight(1f), textAlign = TextAlign.End)
                 }
             }
+            } }
         }
     }
 }
@@ -273,12 +278,25 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier) {
             if (valid < 3) Text(res.getString(R.string.partial), style = MaterialTheme.typography.bodySmall)
             if (result.code.split(':').getOrNull(5) == "2") Text(res.getString(R.string.clock), style = MaterialTheme.typography.bodySmall)
             Text(res.getString(R.string.handoff), textAlign = TextAlign.Center)
-            result.bitmap?.let {
+            val lang = res.configuration.locales[0].language
+            var detailed by remember(result) { mutableStateOf(false) }
+            var showCode by remember(result,detailed) { mutableStateOf(false) }
+            if (result.extended != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Include device details (Android 0.9.7+)|附带设备明细（安卓 0.9.7+）|Incluir datos del dispositivo (Android 0.9.7+)|Gerätedetails mitsenden (Android 0.9.7+)|Cihaz bilgilerini ekle (Android 0.9.7+)".localized(lang), Modifier.weight(1f))
+                    Switch(detailed,{detailed=it})
+                }
+                if (detailed) Text("Includes model, system, storage and network metrics. No addresses.|含型号、系统、存储及网络指标，不含网络地址。|Incluye modelo, sistema, espacio y red sin direcciones.|Modell, System, Speicher und Netzwerte ohne Adressen.|Model, sistem, depolama ve ağ ölçümleri dahil. Adresler hariç.".localized(lang), style=MaterialTheme.typography.bodySmall)
+            }
+            val extra = result.extended?.takeIf { detailed }
+            (extra?.second ?: result.bitmap)?.let {
                 Image(it.asImageBitmap(), res.getString(R.string.qr), Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(1f),
                     filterQuality = FilterQuality.None)
             }
-            SelectionContainer {
-                Text(result.code, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
+            if (detailed && !showCode) TextButton({showCode=true}) {
+                Text("Show code|查看结果码|Mostrar código|Code anzeigen|Kodu göster".localized(lang))
+            } else SelectionContainer {
+                Text(extra?.first ?: result.code, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
             }
             Text(res.getString(R.string.remaining) + " · " + String.format(Locale.ROOT, "%d:%02d", remaining / 60, remaining % 60),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

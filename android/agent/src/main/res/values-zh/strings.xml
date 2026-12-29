@@ -1,7 +1,7 @@
 <resources>
     <string name="system">跟随系统</string>
     <string name="title">检查这台显示屏</string>
-    <string name="description">从这台显示屏向 SmartFrameLab 发出三次 HTTPS 请求。结果码不含网络名称、时区和可用空间。</string>
+    <string name="description">从显示屏向 SmartFrameLab 发起三次 HTTPS 请求。IP 地址、网关及 DNS 仅在本机显示。</string>
     <string name="start">开始检查</string>
     <string name="stop">停止</string>
     <string name="clear">清除结果</string>

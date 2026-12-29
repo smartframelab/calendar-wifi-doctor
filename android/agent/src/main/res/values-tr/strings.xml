@@ -1,7 +1,7 @@
 <resources>
     <string name="system">Sistem dili</string>
     <string name="title">Bu ekranı kontrol et</string>
-    <string name="description">Ekran SmartFrameLab’e üç HTTPS isteği gönderir. Kodda ağ adı, saat dilimi ve boş alan yer almaz.</string>
+    <string name="description">SmartFrameLab’e üç HTTPS isteği gönderin. IP adresleri ve DNS bu cihazda kalır.</string>
     <string name="start">Kontrolü başlat</string>
     <string name="stop">Durdur</string>
     <string name="clear">Sonucu temizle</string>

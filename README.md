@@ -69,7 +69,15 @@ Choose **Display Check** on the screen's browser when the companion web page is 
 
 Each screen check makes three short requests to SmartFrameLab. Each reply needs the expected text. A login page can return HTTP 200 and still fail this check. A clock warning means the device differs from a server response date by more than two minutes. Network delays and stale responses can affect that estimate.
 
-On the phone, import a photo of the QR code or paste the code. Confirm the preview within ten minutes. Android also offers a camera shortcut. The code records its origin, time, a random reference, verified count, median timing and clock comparison. The agent can add transport, band and signal strength. Time zone and free space stay on the screen. The code is unsigned. Only accept one you just generated yourself. The app ignores unrelated QR content and does not open links. It rejects reused codes during the same app session.
+On the phone, import a photo of the QR code or paste the code. Confirm the preview within ten minutes. Android also offers a camera shortcut. The code records its origin, time, a random reference, verified count, median timing and clock comparison. The agent can add transport, band and signal strength. The standard code leaves out time zone and free space. The code is unsigned. Only accept one you just generated yourself. The app ignores unrelated QR content and does not open links. It rejects reused codes during the same app session.
+
+### Device details in Android 0.9.7-dev
+
+Open **Report** on the phone for the imported display reading. Expand **This phone → Device details** for a separate snapshot of the phone’s hardware and active network. When the phone provides a hotspot, its mobile connection and the display’s Wi-Fi are different paths.
+
+On Display Agent, turn on **Include device details** after a check to generate a longer code for Android 0.9.7 or newer. This includes available model, software, screen, memory, storage, power, radio and network metrics and the three request times. Anyone who sees the code can read these details. Leave it off for older readers and iOS. The two codes describe the same check and can only be accepted once per session.
+
+Network names, IP addresses, gateway, DNS servers and time zone stay on their respective devices. The text sharing preview omits device details. Android’s internet validation is separate from reaching SmartFrameLab or receiving an event.
 
 ### If delivery still fails
 

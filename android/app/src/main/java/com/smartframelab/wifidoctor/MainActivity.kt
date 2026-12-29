@@ -140,8 +140,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         hosting && answers[1]==0 -> tr("Check the display over the hotspot. Record only the selected task.")
         else -> tr(data.getJSONObject("results").getString(answers.joinToString("")))
     }
-    internal val findings get() = listOfNotNull(
-        calendarTrial.report(), icsSummary, receipt?.description(), stabilitySummary, serviceSummary, placementSummary(spots)
+    internal fun findings(includeReceipt:Boolean=true) = listOfNotNull(
+        calendarTrial.report(), icsSummary, if(includeReceipt) receipt?.description() else null, stabilitySummary, serviceSummary, placementSummary(spots)
     )
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
@@ -175,7 +175,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val report get() = buildList {
         add("Digital Calendar & Frame Wi-Fi Doctor")
         if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
-        addAll(findings)
+        addAll(findings())
         add(taskLabel)
         answers.take(if(task==2) 2 else 3).forEachIndexed { i, answer ->
             if (activated && answer==0) return@forEachIndexed
@@ -403,6 +403,13 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 Text(d.advice)
                                 if(d.hosting) Text(tr("Hotspot on this phone · probe skipped"),color=colors.primary)
                             }
+                            d.receipt?.let { sample ->
+                                Panel {
+                                    Text(sample.description(showRadio=true))
+                                    sample.details.reportRows(reportLanguage()).forEach { (key,value) -> CopyLine("$key · $value") }
+                                }
+                            }
+                            PhoneReport(d)
                             Panel {
                                 Heading(d.taskLabel)
                                 repeat(if(d.task==2) 2 else 3) { i ->
@@ -414,7 +421,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                     d.stepResult(i)?.let { Text(tr("Phone ·") + " "+it,style=MaterialTheme.typography.bodySmall) }
                                 }
                             }
-                            d.findings.forEach { Panel { Text(it) } }
+                            d.findings(includeReceipt=false).forEach { Panel { Text(it) } }
                             if (!d.running) ExportPreview(d.report)
                             ResetButton(d)
                             if (d.save && d.last.isNotBlank()) CheckHistory(d)
@@ -526,8 +533,8 @@ private fun openLink(context: Context, url: String) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
             Column(Modifier.weight(1f)) {
-                Heading(d.ssid.ifBlank { if(d.connected) tr("Current Wi-Fi") else tr("Wi-Fi offline") })
-                Text(listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
+                Heading(if(d.hosting) tr("This phone hosts the hotspot") else d.ssid.ifBlank { if(d.connected) tr("Current Wi-Fi") else tr("Wi-Fi offline") })
+                Text(if(d.hosting) tr("Hotspot on this phone · probe skipped") else listOf(d.status,d.band,d.radio.substringAfterLast(" · ")).filter{it.isNotBlank()}.joinToString(" · "),
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›",fontSize=24.sp)
@@ -1056,6 +1063,40 @@ private fun CheckHistory(d: Doctor) {
             val comparison = pair.render(::tr)
             Text(comparison)
             ExportPreview("Wi-Fi Doctor · " + tr("Recent phone checks") + "\n\n" + comparison)
+        }
+    }
+}
+
+@Composable
+private fun reportLanguage():String = Languages.choice.takeUnless { it=="auto" }
+    ?: androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+
+@Composable
+private fun PhoneReport(d:Doctor) {
+    val context = LocalContext.current
+    val lang = reportLanguage()
+    var expanded by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val info = remember(refresh,d.routeGeneration,d.hosting) {
+        context.deviceSnapshot(context.getSystemService(ConnectivityManager::class.java)?.activeNetwork)
+    }
+    Panel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Heading("This phone|本机信息|Este teléfono|Dieses Telefon|Bu telefon".localized(lang))
+                Text(listOfNotNull(info.facts[Fact.Maker],info.facts[Fact.Model]).joinToString(" "))
+            }
+            TextButton({ expanded = !expanded }) {
+                Text((if(expanded) "Collapse|收起|Ocultar|Einklappen|Daralt"
+                    else "Device details|设备明细|Detalles|Gerätedetails|Cihaz bilgileri").localized(lang))
+            }
+        }
+        if (expanded) {
+            Text("Local only. These details stay out of shared reports.|仅本机可见，分享报告不含这些明细。|Estos datos no se comparten.|Nur lokal, nicht im geteilten Bericht.|Yalnızca bu cihazda. Paylaşılan rapora eklenmez.".localized(lang))
+            TextButton({ refresh++ }) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
+            info.facts.reportRows(lang).forEach { (k,v) -> CopyLine("$k · $v") }
+            info.local.forEach { (k,v) -> CopyLine(k.localized(lang)+" · "+v.localized(lang)) }
+            if(d.connected && d.ssid.isNotBlank()) CopyLine("SSID · "+d.ssid)
         }
     }
 }

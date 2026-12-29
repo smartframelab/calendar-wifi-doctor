@@ -10,7 +10,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import com.smartframelab.wifidoctor.DisplayReceipt
+import com.smartframelab.wifidoctor.*
 import java.io.IOException
 import java.net.InetAddress
 import java.util.TimeZone
@@ -34,7 +34,8 @@ internal data class DeviceInfo(
     val band: Int,
     val dbm: Int?,
     val zone: String,
-    val bytesFree: Long?
+    val bytesFree: Long?,
+    val snapshot: AndroidSnapshot = AndroidSnapshot()
 )
 
 @Suppress("DEPRECATION")
@@ -58,7 +59,7 @@ internal fun Context.deviceInfo(network: Network?): DeviceInfo {
         else -> 0
     }
     return DeviceInfo(transport, band, info?.rssi?.takeIf { it in -126..-1 },
-        TimeZone.getDefault().id, runCatching { filesDir.usableSpace }.getOrNull())
+        TimeZone.getDefault().id, runCatching { filesDir.usableSpace }.getOrNull(), deviceSnapshot(network))
 }
 
 internal fun elapsedMillis() = System.nanoTime()/1_000_000L
@@ -70,7 +71,8 @@ internal class Receipt(
     val times: List<Int?>,
     val code: String,
     val bitmap: Bitmap?,
-    val expiresAt: Long
+    val expiresAt: Long,
+    val extended: Pair<String,Bitmap>? = null
 )
 
 internal class Sample(val ms: Int, val date: Long?)
@@ -134,7 +136,9 @@ internal suspend fun checkDisplay(
     }
     val info = context.deviceInfo(network)
     val code = transfer.encode(info)
-    val result = Receipt(info, transfer.times, code, qr(code), transfer.expiresAt)
+    val details = info.snapshot.facts + (Fact.Samples to transfer.times.joinToString(" / ") { it?.toString() ?: "-" })
+    val extended = DetailCode.encode(code,details)?.let { payload -> qr(payload)?.let { payload to it } }
+    val result = Receipt(info, transfer.times, code, qr(code), transfer.expiresAt, extended)
     verifyRoute()
     result
 }

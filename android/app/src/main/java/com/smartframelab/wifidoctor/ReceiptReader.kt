@@ -104,7 +104,7 @@ internal fun ReceiptReader(d:Doctor, close:()->Unit) {
                 FilledTonalButton({runCatching { photo.launch("image/*") }.onFailure { invalid=true }},
                     Modifier.weight(1f),enabled=!busy) { Text(tr("Choose image")) }
             }
-            OutlinedTextField(text,{ text=it.take(91);preview=null;invalid=false },Modifier.fillMaxWidth(),
+            OutlinedTextField(text,{ text=it.take(DetailCode.MAX+1);preview=null;invalid=false },Modifier.fillMaxWidth(),
                 label={Text(tr("Paste result code"))},singleLine=true,enabled=!busy)
             if(busy) LinearProgressIndicator()
             if(text.isNotBlank()) TextButton({review(text)},enabled=!busy) { Text(tr("Preview report")) }
@@ -112,6 +112,7 @@ internal fun ReceiptReader(d:Doctor, close:()->Unit) {
             preview?.let { item ->
                 Panel {
                     Text(item.description(showRadio=true))
+                    item.details[Fact.Model]?.let { Text("Android · $it") }
                     Text(tr("The QR code is read locally. A code cannot prove which display sent it."),style=MaterialTheme.typography.bodySmall)
                     Button({
                         if(d.diagnosticEpoch==epoch && d.recentReceipts.accept(item)) {
