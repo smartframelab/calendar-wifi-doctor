@@ -31,7 +31,7 @@ internal fun interfaceName(cls:Int,sub:Int,protocol:Int)=when {
 }
 
 @Suppress("DEPRECATION")
-private fun Context.bundledAgent(file:File):String {
+internal fun Context.bundledAgent(file:File):String {
     assets.open("DisplayAgent.apk").use { input -> file.outputStream().use { input.copyTo(it) } }
     val pm=packageManager
     val info=requireNotNull(pm.getPackageArchiveInfo(file.path,if(Build.VERSION.SDK_INT>=28)

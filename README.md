@@ -16,6 +16,19 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.10.1-dev · Wireless debugging preview
+
+For your own Android 11+ calendar with **Wireless debugging** in Developer options. The phone and display need the same trusted Wi-Fi. No USB cable, Shizuku or preinstalled Agent is required. Debugging grants broad device access. Skip it on shared or managed displays.
+
+1. On the display open **Wireless debugging → Pair device with pairing code**. On the phone open **Tools → Wireless debugging**. Enter the private IPv4 address, pairing port and six digits there. Keep the code private.
+2. Return to the main **Wireless debugging** screen on the display. Enter its **connection port** on the phone. This second port differs from the pairing port. Verify the model and Android release before continuing.
+3. The phone checks the Display Agent version code. If a newer verified bundle is available or the app is absent, confirm installation separately. A missing install button can also mean the build has no offline APK. Check the app on the display if the connection drops.
+4. Disconnect, forget the phone on the display and disable wireless debugging. Closing the sheet discards the session key. Pair again for another session.
+
+The phone accepts a single private address on its Wi-Fi subnet and excludes port 5555. A VPN or guest network may prevent the connection. If the display lacks the system pairing option, use the phone-only checks below. End-to-end pairing and installation still need confirmation on supported hardware.
+
+For library licenses and source links see [Notices](shared/Notices.txt). To replace the pairing library, build the linked spake2-android source, substitute its AAR for the transitive dependency in the Android app module, and rebuild and sign your own APK.
+
 ### Android 0.10.0-dev · Check a display without installing anything on it
 
 **Check → Check display · IP or photo** compares the display’s network settings with the phone’s Wi-Fi subnet, gateway and DNS. Confirm the values first. A single, optional Ping checks the private IPv4 address you entered. The phone excludes itself, the gateway, network and broadcast addresses. A reply identifies a responding address. Confirm the physical display separately. A silent device may still be online.
@@ -340,7 +353,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.9.6 | Android | Separate Display Agent APK for screens where installation is allowed. |
 | 0.9.7–0.9.10 | Android | Device details, sensors, five-site paths, microphone and camera availability. |
 | 0.10.0 | Android development | Phone-first diagnosis, USB Host and interface inventory. |
-| 0.10.1 | Preview in 0.10.0-dev | USB access and device details. Physical cable validation pending. |
+| 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
 | 0.11.0 | Partial | Compare the phone and screen bands and read separate results. Synchronized measurements remain open. |

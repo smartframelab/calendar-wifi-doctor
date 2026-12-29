@@ -35,6 +35,7 @@ internal fun Tools(d: Doctor) {
         FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
         FilledTonalButton({ sheet = "BLE" }, Modifier.weight(1f)) { Text(tr("Bluetooth services")) }
     }
+    FilledTonalButton({sheet="Wireless"},Modifier.fillMaxWidth()) { Text(uiText(wirelessTitle)) }
     FilledTonalButton({sheet="USB"},Modifier.fillMaxWidth()) { Text(uiText(usbTitle)) }
     SignalPanel(d)
     FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text(tr("Nearby Wi-Fi")) }
@@ -51,6 +52,7 @@ internal fun Tools(d: Doctor) {
     else if (sheet == "Receipt") ReceiptReader(d) { sheet="" }
     else if (sheet == "Health") ServiceHealth(d) { sheet="" }
     else if (sheet == "Stability") Stability(d) { sheet="" }
+    else if (sheet == "Wireless") WirelessKit(d) { sheet="" }
     else if (sheet == "USB") UsbKit { sheet="" }
     else if (sheet == "Display") DisplayReader(d) { sheet = "" }
     else if (sheet == "BLE") BluetoothCheck { sheet = "" }
