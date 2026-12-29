@@ -68,8 +68,22 @@ class DisplayReceiptTest {
 }
 
 class DetailedReceiptTest {
+    @Test fun cameraAndMicInventoryDistinguishesDeclarations() {
+        assertEquals("declared",mediaState(false,true))
+        assertEquals("unreadable",mediaState(null,true))
+        assertEquals("missing",mediaState(false,false))
+        assertEquals("detected",mediaState(true,false))
+        val base=DisplayReceipt.createAgent(emptyList(),null,"W",24,-33)
+        val facts=mapOf(Fact.Mic to "detected", Fact.Cameras to "declared", Fact.Front to "missing", Fact.Rear to "unreadable")
+        val code=requireNotNull(DetailCode.encode(base,facts))
+        assertTrue(code.startsWith("SFL4:"))
+        assertEquals(facts,requireNotNull(DisplayReceipt.parse(code)).details)
+        assertNull(DisplayReceipt.parse(code.replace("SFL4","SFL3")))
+        assertTrue(requireNotNull(DisplayReceipt.parse(base)).details.isEmpty())
+    }
+
     @Test fun unavailableAndMissingAreDifferent() {
-        assertEquals(12, Fact.entries.count { it >= Fact.Light })
+        assertEquals(12, Fact.entries.count { it in Fact.Light..Fact.Humidity })
         assertEquals(0,hardwareStatus("0.00 lx"))
         assertEquals(1,hardwareStatus("missing"))
         for(state in listOf("no-data","declared","unreadable")) assertEquals(2,hardwareStatus(state))

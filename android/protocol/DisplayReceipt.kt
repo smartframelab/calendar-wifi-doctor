@@ -16,9 +16,9 @@ internal class DisplayReceipt private constructor(
         fun parse(text: String, now: Long = System.currentTimeMillis() / 1000): DisplayReceipt? {
             if (text.length > DetailCode.MAX) return null
             val raw = text.trim()
-            val sensors = raw.startsWith("SFL3:A:")
-            val extended = sensors || raw.startsWith("SFL2:A:")
-            val details = if (extended) DetailCode.decode(raw.substringAfterLast(':'),sensors) ?: return null else emptyMap()
+            val version = (2..4).firstOrNull { raw.startsWith("SFL$it:A:") } ?: 1
+            val extended = version > 1
+            val details = if (extended) DetailCode.decode(raw.substringAfterLast(':'),version) ?: return null else emptyMap()
             val base = if (extended) "SFL1"+raw.substringBeforeLast(':').drop(4) else raw
             val p = format.matchEntire(base)?.groupValues ?: return null
             val r = DisplayReceipt(p[1],p[2].toLong(),p[3].toInt(),p[4].toInt(),p[5].toInt(),p[6],p[7].toInt(),p[8].toInt(),p[9],details)

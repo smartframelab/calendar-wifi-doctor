@@ -23,12 +23,17 @@ internal fun HardwarePanel(facts:Map<Fact,String>, lang:String) {
     val type = MaterialTheme.typography
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (sensors in listOf(false,true)) {
-            val group = Fact.entries.filter { it >= Fact.Bluetooth && (it >= Fact.Light)==sensors && it in facts }
+        for (range in listOf(Fact.Bluetooth..Fact.NetworkLocation, Fact.Mic..Fact.Rear, Fact.Light..Fact.Humidity)) {
+            val sensors = range.start == Fact.Light
+            val media = range.start == Fact.Mic
+            val group = Fact.entries.filter { it in range && it in facts }
             if (group.isEmpty()) continue
-            val heading = if (sensors) "Sensors|传感器|Sensores|Sensoren|Sensörler"
+            val heading = if (media) "Microphone & cameras|麦克风与摄像头|Micrófono y cámaras|Mikrofon und Kameras|Mikrofon ve kameralar"
+                else if (sensors) "Sensors|传感器|Sensores|Sensoren|Sensörler"
                 else "Connectivity & location|连接与定位|Conexión y ubicación|Funk und Standort|Bağlantı ve konum"
             Text(heading.localized(lang), style=type.titleMedium, fontWeight=FontWeight.SemiBold)
+            if (media) Text("Device inventory only. No recording or camera access.|仅识别系统设备，未录音或开启摄像头。|Solo detección, sin grabación ni captura.|Nur Geräteerkennung, keine Aufnahme.|Yalnızca algılama, kayıt yapılmaz.".localized(lang),
+                style=type.bodySmall,color=colors.onSurfaceVariant)
             if (sensors) {
                 val count = group.groupingBy { hardwareStatus(facts.getValue(it)) }.eachCount()
                 Text(count.toSortedMap().entries.joinToString("   ·   ") { (state,n) ->

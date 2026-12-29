@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PathTest {
+    @Test fun missingTimingIsNotDnsFailureOnSuccessfulHttp() {
+        val noCallbacks=PathResult("host",emptyList(),204,null)
+        assertEquals(listOf("—","—","—","204"),(0..3).map(noCallbacks::cell))
+        val noDns=PathResult("host",listOf(-1L,18L,60L),200,null)
+        assertEquals(listOf("—","18","60","200"),(0..3).map(noDns::cell))
+    }
+
     @Test fun exceptionsNeverExposePrivateAddresses() {
         assertEquals("Connection reset",failureLabel(java.net.SocketException("Connection reset by peer")))
         assertEquals("DNS lookup failed",failureLabel(java.net.UnknownHostException("private")))

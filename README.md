@@ -28,7 +28,7 @@ If your phone provides the hotspot, turn on **This phone hosts the hotspot** on 
 
 On one hotspot run the calendar received HTTP 200 from Apple and Amazon and 302 from Bing. SmartFrameLab and Google failed during TLS. The display could reach other sites, so resetting its Wi-Fi credentials would have been a poor first step.
 
-- **DNS, TCP and TLS** show milliseconds to resolve the name, connect and negotiate HTTPS. A cross marks the failed stage. A dash means the next stage did not run.
+- **DNS, TCP and TLS** show milliseconds to resolve the name, connect and negotiate HTTPS. A cross marks the failed stage. A dash means the stage was skipped or Android supplied no timing.
 - **HTTP** shows the response code. Even a redirect or a refusal confirms a reply. A successful HEAD request cannot verify the contents of a page or the delivery of a calendar event.
 - **Privacy**. Only the five-site button contacts all five sites. Each receives a separate HTTPS HEAD request with normal connection metadata, including your public IP. Redirects are disabled. The table stays on that device, separate from the original SmartFrameLab check and QR code.
 
@@ -87,15 +87,17 @@ Each screen check makes three short requests to SmartFrameLab. Each reply needs 
 
 On the phone, import a photo of the QR code or paste the code. Confirm the preview within ten minutes. Android also offers a camera shortcut. The code records its origin, time, a random reference, verified count, median timing and clock comparison. The agent can add transport, band and signal strength. The standard code leaves out time zone and free space. The code is unsigned. Only accept one you just generated yourself. The app ignores unrelated QR content and does not open links. It rejects reused codes during the same app session.
 
-### Device details in Android 0.9.8-dev
+### Device details in Android 0.9.10-dev
 
 Open **Report** on the phone for the imported display reading. Expand **This phone → Device details** for a separate snapshot of the phone’s hardware and active network. When the phone provides a hotspot, its mobile connection and the display’s Wi-Fi are different paths.
+
+**Microphone & cameras** checks the built-in audio input and Android’s camera list, including front and rear directions. “Declared only” means the system lists the feature but the device interface is absent. “Detected” does not confirm audio quality or video capture. No recording or camera session is started.
 
 Use **Check sensors offline** on Display Agent or **Refresh** in the phone details. A short sample reports ambient light, acceleration, gravity, proximity, rotation rate, magnetic field, pressure, temperature and humidity where available. The 12-item sensor grid also checks for a rotation vector and step counter without reading step history. Missing means Android exposes no matching sensor. A declared proximity feature without a usable sensor appears separately. XYZ readings use the device axes. An accelerometer includes gravity even if Android exposes no separate gravity sensor. A missing reading does not establish a hardware fault.
 
 Bluetooth and location show switch states where readable. BLE, GPS and network positioning indicate advertised support. No paired device list, Bluetooth scan or coordinates are needed for this check.
 
-On Display Agent, turn on **Include device details** after a check to generate a longer code for Android 0.9.8 or newer. This includes available model, software, screen, memory, storage, power, sensor readings, radio and network metrics and the three request times. Anyone who sees the code can read these details. Leave it off for older readers and iOS. The two codes describe the same check and can only be accepted once per session.
+On Display Agent, turn on **Include device details** after a check to generate a longer code for Android 0.9.10 or newer. This includes available model, software, screen, memory, storage, power, sensor readings, radio and network metrics and the three request times. Anyone who sees the code can read these details. Leave it off for older readers and iOS. The two codes describe the same check and can only be accepted once per session.
 
 Network names, IP addresses, gateway, DNS servers and time zone stay on their respective devices. The text sharing preview omits device details. Android’s internet validation is separate from reaching SmartFrameLab or receiving an event.
 

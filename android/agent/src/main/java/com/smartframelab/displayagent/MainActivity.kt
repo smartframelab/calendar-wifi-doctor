@@ -295,7 +295,7 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier) {
             var showCode by remember(result,detailed) { mutableStateOf(false) }
             if (result.extended != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Include device details (Android 0.9.8+)|附带设备明细（安卓 0.9.8+）|Incluir datos del dispositivo (Android 0.9.8+)|Gerätedetails mitsenden (Android 0.9.8+)|Cihaz bilgilerini ekle (Android 0.9.8+)".localized(lang), Modifier.weight(1f))
+                    Text("Include device details (Android 0.9.10+)|附带设备明细（安卓 0.9.10+）|Incluir datos del dispositivo (Android 0.9.10+)|Gerätedetails mitsenden (Android 0.9.10+)|Cihaz bilgilerini ekle (Android 0.9.10+)".localized(lang), Modifier.weight(1f))
                     Switch(detailed,{detailed=it})
                 }
                 if (detailed) Text("Includes model, system, storage and network metrics. No addresses.|含型号、系统、存储及网络指标，不含网络地址。|Incluye modelo, sistema, espacio y red sin direcciones.|Modell, System, Speicher und Netzwerte ohne Adressen.|Model, sistem, depolama ve ağ ölçümleri dahil. Adresler hariç.".localized(lang), style=MaterialTheme.typography.bodySmall)

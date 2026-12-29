@@ -72,7 +72,7 @@ internal fun PathPanel(lang:String, host:Boolean=false) {
                         }
                     }
                 }
-                Text("× failed · — skipped. HTTP codes show reachability only.|× 失败 · — 未执行。HTTP 状态码仅表示收到响应。|× error · — omitido. HTTP solo indica respuesta.|× Fehler · — übersprungen. HTTP zeigt nur Erreichbarkeit.|× hata · — atlandı. HTTP yalnızca erişimi gösterir.".localized(lang),style=type.bodySmall)
+                Text("× failed · — no timing. HTTP codes show reachability only.|× 失败 · — 无计时。HTTP 状态码仅表示收到响应。|× error · — sin tiempo. HTTP solo indica respuesta.|× Fehler · — keine Messung. HTTP zeigt nur Erreichbarkeit.|× hata · — süre yok. HTTP yalnızca erişimi gösterir.".localized(lang),style=type.bodySmall)
             }
             if(error) Text("Check your connection and retry.|网络不可用或已切换，请重试。|Revisa la conexión.|Verbindung prüfen.|Bağlantıyı kontrol edin.".localized(lang))
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())

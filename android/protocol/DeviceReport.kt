@@ -47,7 +47,11 @@ enum class Fact(val labels: String) {
     Rotation("Rotation vector|旋转矢量|Vector de rotación|Rotationsvektor|Dönüş vektörü"),
     Steps("Step counter|计步器|Podómetro|Schrittzähler|Adım sayacı"),
     Temperature("Ambient temperature|环境温度|Temperatura ambiente|Umgebungstemperatur|Ortam sıcaklığı"),
-    Humidity("Humidity|相对湿度|Humedad|Luftfeuchtigkeit|Nem")
+    Humidity("Humidity|相对湿度|Humedad|Luftfeuchtigkeit|Nem"),
+    Mic("Built-in microphone|内置麦克风|Micrófono integrado|Internes Mikrofon|Dahili mikrofon"),
+    Cameras("Camera devices|摄像头设备|Cámaras|Kameras|Kameralar"),
+    Front("Front camera|前置摄像头|Cámara frontal|Frontkamera|Ön kamera"),
+    Rear("Rear camera|后置摄像头|Cámara trasera|Rückkamera|Arka kamera")
 
 }
 
@@ -60,6 +64,7 @@ fun Map<Fact,String>.reportRows(lang: String) = entries.map { (key, raw) ->
         key >= Fact.Bluetooth -> when(raw) {
             "on" -> "On|已开启|Activado|An|Açık"
             "off" -> "Off|已关闭|Desactivado|Aus|Kapalı"
+            "detected" -> "Detected|已识别|Detectado|Erkannt|Algılandı"
             "present" -> "Available|可用|Disponible|Verfügbar|Mevcut"
             "missing" -> "Missing|缺失|Ausente|Fehlend|Eksik"
             "declared" -> "Declared only|仅声明，无法访问|Declarado sin acceso|Nur deklariert|Yalnızca bildirildi"
@@ -84,22 +89,39 @@ internal fun hardwareStatus(raw:String) = when(raw) {
     else -> 0
 }
 
+internal fun mediaState(detected:Boolean?, declared:Boolean) = when {
+    detected==true -> "detected"
+    detected==null -> "unreadable"
+    declared -> "declared"
+    else -> "missing"
+}
+
 internal object DetailCode {
+    private fun lastField(version:Int) = when(version) {
+        2 -> Fact.Samples
+        3 -> Fact.Humidity
+        4 -> Fact.Rear
+        else -> error("Unsupported detail version")
+    }
     const val MAX = 768
     private val safe = Regex("""[\p{L}\p{N} .,+_()/×°%:-]{1,48}""")
     fun encode(base:String, facts:Map<Fact,String>):String? {
         if (!base.startsWith("SFL1:A:") || facts.isEmpty()) return null
-        val sensors = facts.keys.any { it >= Fact.Bluetooth }
-        val keys = if(sensors) Fact.entries else Fact.entries.take(Fact.Samples.ordinal+1)
+        val version = when {
+            facts.keys.any { it >= Fact.Mic } -> 4
+            facts.keys.any { it >= Fact.Bluetooth } -> 3
+            else -> 2
+        }
+        val keys = Fact.entries.take(lastField(version).ordinal+1)
         val data = keys.joinToString("|") { facts[it]?.takeIf(safe::matches).orEmpty() }
         val payload = Base64.getUrlEncoder().withoutPadding().encodeToString(data.toByteArray())
-        return ((if(sensors) "SFL3" else "SFL2")+base.drop(4)+":"+payload).takeIf { it.length<=MAX }
+        return ("SFL$version"+base.drop(4)+":"+payload).takeIf { it.length<=MAX }
     }
-    fun decode(payload:String, sensors:Boolean):Map<Fact,String>? {
-        if (payload.length>MAX) return null
+    fun decode(payload:String, version:Int):Map<Fact,String>? {
+        if (version !in 2..4 || payload.length>MAX) return null
         val bytes = runCatching { Base64.getUrlDecoder().decode(payload) }.getOrNull() ?: return null
         val parts = bytes.toString(Charsets.UTF_8).split('|')
-        if (parts.size!=(if(sensors) Fact.entries.size else Fact.Samples.ordinal+1) || parts.none(String::isNotEmpty)) return null
+        if (parts.size!=lastField(version).ordinal+1 || parts.none(String::isNotEmpty)) return null
         val result = linkedMapOf<Fact,String>()
         for ((key,value) in Fact.entries.zip(parts)) {
             if (value.isEmpty()) continue

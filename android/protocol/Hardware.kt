@@ -59,6 +59,7 @@ internal fun Context.hardware(): AndroidSnapshot {
         }
         if(sensor!=null) local.add(key.labels to sensor.name.replace('|','/'))
     }
+    facts.putAll(mediaInventory())
     return AndroidSnapshot(facts,local)
 }
 
@@ -103,4 +104,34 @@ internal suspend fun Context.readSensors(): Map<Fact,String> = withContext(Dispa
     } finally {
         manager.unregisterListener(listener)
     }
+}
+
+// Inventory only. Never open a camera or a recording session.
+private fun Context.mediaInventory(): Map<Fact,String> {
+    fun has(feature:String) = packageManager.hasSystemFeature(feature)
+    val audio = getSystemService(android.media.AudioManager::class.java)
+    val mic = runCatching {
+        audio?.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)?.any {
+            it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC
+        }
+    }.getOrNull()
+    val camera = getSystemService(android.hardware.camera2.CameraManager::class.java)
+    val ids = runCatching { camera?.cameraIdList }.getOrNull()
+    val facing = ids?.map { id ->
+        runCatching {
+            camera?.getCameraCharacteristics(id)?.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
+        }.getOrNull()
+    }
+    fun direction(value:Int):Boolean? = when {
+        facing == null -> null
+        value in facing -> true
+        null in facing -> null
+        else -> false
+    }
+    return mapOf(
+        Fact.Mic to mediaState(mic,has(PackageManager.FEATURE_MICROPHONE)),
+        Fact.Cameras to mediaState(ids?.isNotEmpty(),has(PackageManager.FEATURE_CAMERA_ANY)),
+        Fact.Front to mediaState(direction(android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT),has(PackageManager.FEATURE_CAMERA_FRONT)),
+        Fact.Rear to mediaState(direction(android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK),has(PackageManager.FEATURE_CAMERA))
+    )
 }

@@ -19,7 +19,8 @@ internal val destinations = linkedMapOf(
 internal data class PathResult(val name:String, val stages:List<Long>, val status:Int?, val error:String?) {
     fun cell(i:Int) = when {
         i==3 && status!=null -> status.toString()
-        i<stages.size -> stages[i].toString()
+        i<stages.size -> stages[i].takeIf { it>=0 }?.toString() ?: "—"
+        status!=null -> "—"
         i==stages.size -> "×"
         else -> "—"
     }
@@ -57,7 +58,11 @@ private class Trace : EventListener() {
     }
     override fun dnsStart(call:Call,domainName:String) { start=System.nanoTime() }
     override fun dnsEnd(call:Call,domainName:String,inetAddressList:List<InetAddress>) = record(0)
-    override fun connectStart(call:Call,inetSocketAddress:InetSocketAddress,proxy:Proxy) { start=System.nanoTime() }
+    @Synchronized override fun connectStart(call:Call,inetSocketAddress:InetSocketAddress,proxy:Proxy) {
+        // A resolved endpoint can skip the DNS callback. Keep TCP and TLS in their own columns.
+        if(times.isEmpty()) times.add(-1L)
+        start=System.nanoTime()
+    }
     override fun secureConnectStart(call:Call) = record(1)
     override fun secureConnectEnd(call:Call,handshake:Handshake?) = record(2)
     @Synchronized fun result(name:String,status:Int?,error:String?) = PathResult(name,times.toList(),status,error)
