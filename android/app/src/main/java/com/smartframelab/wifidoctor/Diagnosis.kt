@@ -2,9 +2,8 @@ package com.smartframelab.wifidoctor
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import java.util.UUID
 
-internal fun newTrialId() = "SFL-" + UUID.randomUUID().toString().take(5).uppercase()
+
 
 internal class ReceiptHistory {
     private val used = mutableMapOf<String, Long>()
@@ -34,8 +33,7 @@ internal fun DisplayReceipt.description(showRadio:Boolean=false) = buildList {
         2 -> tr("Time differs by over two minutes. Check automatic time.")
         else -> tr("Clock check unavailable.")
     })
-    add(if (verified==0) tr("Try another site on the display before changing Wi-Fi.")
-        else tr("Check a new event or photo on the display separately."))
+    if (verified==0) add(tr("Try another site on the display before changing Wi-Fi."))
 }.joinToString("\n")
 
 internal fun placementSummary(spots:Map<Int, Spot>):String? {
@@ -58,7 +56,7 @@ internal fun ResetButton(d:Doctor) {
     TextButton({confirm=true}) { Text(tr("Clear diagnosis")) }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},
         title={Text(tr("Clear diagnosis"))},
-        text={ Text(tr("Remove the test event in your calendar first. Clearing results here leaves your calendar and saved phone history unchanged.")) },
+        text={ Text("Clear results and forget the paired display? Saved phone history stays on this phone.|清除诊断结果并忘记已配对的设备？手机历史记录会保留。|¿Borrar resultados y olvidar la pantalla? Se conserva el historial del móvil.|Ergebnisse löschen und Display vergessen? Der Telefonverlauf bleibt erhalten.|Sonuçlar silinip ekran unutulsun mu? Telefon geçmişi korunur.".localized(reportLanguage())) },
         confirmButton={ TextButton({d.resetDiagnosis();confirm=false}) { Text(tr("Clear diagnosis")) } },
         dismissButton={ TextButton({confirm=false}) { Text(tr("Cancel")) } })
 }

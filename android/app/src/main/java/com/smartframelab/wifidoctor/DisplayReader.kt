@@ -160,7 +160,6 @@ internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) 
                 if(!fields.advice().startsWith("An address")) Text(tr(fields.advice()), style = MaterialTheme.typography.titleMedium)
                 d.evidence?.takeIf { it.fields==fields && it.space==space }?.let { item ->
                     item.observations(lang).forEach { Text(it) }
-                    DeliveryActions(d,!busy)
                     if(space?.local(fields.ip)==true && !d.hosting) {
                         Button({
                             busy=true

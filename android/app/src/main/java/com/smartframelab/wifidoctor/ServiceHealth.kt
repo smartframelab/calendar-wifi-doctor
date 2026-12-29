@@ -40,19 +40,6 @@ internal fun statusObservation(trace: String): String {
     }
 }
 
-internal enum class DeliveryMark(val label: String) {
-    NONE("Not checked"), SEEN("Update visible"), PENDING("Still waiting"), ERROR("Error shown")
-}
-
-internal fun compareService(app: DeliveryMark, screen: DeliveryMark): String? = when {
-    DeliveryMark.NONE in listOf(app, screen) -> null
-    app == DeliveryMark.SEEN && screen == DeliveryMark.SEEN ->
-        "This update reached both. Check the original problem again."
-    screen == DeliveryMark.SEEN -> "The display received this update. Check the app account and filters."
-    app == DeliveryMark.SEEN -> "The app received this update. Check the display connection and filters."
-    else -> "Verify the source account and check for a relevant incident before resetting anything."
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ServiceHealth(d: Doctor, close: () -> Unit) {
@@ -74,8 +61,6 @@ private fun ServiceContent(d: Doctor, close: () -> Unit) {
     val url = publicStatusPages[provider].second
     var trace by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    var app by remember { mutableStateOf(DeliveryMark.NONE) }
-    var screen by remember { mutableStateOf(DeliveryMark.NONE) }
     val scope = rememberCoroutineScope()
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     val uri = LocalUriHandler.current
@@ -94,15 +79,7 @@ private fun ServiceContent(d: Doctor, close: () -> Unit) {
     }
 
     val observation = trace.takeIf { it.isNotEmpty() }?.let(::statusObservation)
-    val comparison = compareService(app, screen)?.let(::tr)
-    val summary = buildList {
-        observation?.let { add(it) }
-        if (app != DeliveryMark.NONE || screen != DeliveryMark.NONE) {
-            add(tr("Manually checked") + " · " + tr("Companion app") + " · " + tr(app.label))
-            add(tr("Display") + " · " + tr(screen.label))
-        }
-        comparison?.let { add(it) }
-    }.takeIf { it.isNotEmpty() }?.joinToString("\n")
+    val summary = observation
     LaunchedEffect(summary) {
         if (summary != null && epoch == d.diagnosticEpoch && generation == d.routeGeneration) {
             d.serviceSummary = tr("Service status")+" · "+publicStatusPages[provider].first+"\n"+summary
@@ -120,8 +97,6 @@ private fun ServiceContent(d: Doctor, close: () -> Unit) {
                 provider = it
                 notice = ""
                 trace = ""
-                app = DeliveryMark.NONE
-                screen = DeliveryMark.NONE
                 d.serviceSummary = null
             }
         } else Text(publicStatusPages[provider].first)
@@ -160,27 +135,6 @@ private fun ServiceContent(d: Doctor, close: () -> Unit) {
             runCatching { uri.openUri(url) }.onFailure { notice = tr("Guide unavailable") }
         }, enabled = !busy) { Text(tr("Open official status page") + " ↗") }
 
-        Text(tr("Compare one new photo or event in the app and on the display."), style = MaterialTheme.typography.titleMedium)
-        val labels = DeliveryMark.entries.map { tr(it.label) }
-        ToolRow {
-            Text(tr("Companion app"), Modifier.weight(1f).align(Alignment.CenterVertically))
-            Choice(labels, app.ordinal) {
-                if (it != app.ordinal) {
-                    app = DeliveryMark.entries[it]
-                    d.serviceSummary = null
-                }
-            }
-        }
-        ToolRow {
-            Text(tr("Display"), Modifier.weight(1f).align(Alignment.CenterVertically))
-            Choice(labels, screen.ordinal) {
-                if (it != screen.ordinal) {
-                    screen = DeliveryMark.entries[it]
-                    d.serviceSummary = null
-                }
-            }
-        }
-        if (comparison != null) Text(comparison)
         if (summary == null && d.serviceSummary != null) {
             Text(tr("Previous check"), style = MaterialTheme.typography.labelLarge)
             Text(d.serviceSummary.orEmpty())
@@ -189,8 +143,6 @@ private fun ServiceContent(d: Doctor, close: () -> Unit) {
             cancel()
             trace = ""
             notice = ""
-            app = DeliveryMark.NONE
-            screen = DeliveryMark.NONE
             d.serviceSummary = null
         }) { Text(tr("Clear service check")) }
 

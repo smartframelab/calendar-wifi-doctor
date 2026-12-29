@@ -39,10 +39,10 @@ class DeliveryTest {
         assertEquals("<1 ms",echoTime("time<1 ms"))
         assertNull(echoTime("timeout"))
     }
-    @Test fun receiptIndependentFromEcho() {
-        val evidence=ScreenEvidence(DisplayFields(ip="192.168.0.3"),null,false,null,true)
+    @Test fun echoDoesNotClaimDelivery() {
+        val evidence=ScreenEvidence(DisplayFields(ip="192.168.0.3"),null,false)
         val lines=evidence.observations("en")
-        assertTrue(lines.any { it.contains("confirmed a new delivery") })
+        assertTrue(lines.none { it.contains("delivery",ignoreCase=true) })
         assertTrue(lines.any { it.contains("No echo") })
         assertTrue(lines.none { it.contains("192.168") })
     }

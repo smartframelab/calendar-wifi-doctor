@@ -24,7 +24,7 @@ internal fun bandFit(profile: String, points: List<Observation>, now: Long): Ban
             tr("Check whether the display supports enterprise sign-in.")
         candidates.all { it.radio.security in setOf("Open", "WEP") } ->
             tr("Choose a protected home network before sending personal photos.")
-        else -> tr("Try setup here, then send a new photo or event to confirm delivery.")
+        else -> "Try connecting the display here.|在这里尝试连接设备。|Conecta la pantalla aquí.|Display hier verbinden.|Ekranı burada bağlayın.".localized(Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language)
     }
     return BandFit(tr("Band match") + " · $bands", advice)
 }

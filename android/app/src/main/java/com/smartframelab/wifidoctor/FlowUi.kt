@@ -36,37 +36,22 @@ internal const val newTarget="Start with another display|更换设备并重新�
         if(d.paired) return
     }
     val item=d.evidence
-    val next=nextStep(d.hosting,d.task==2,d.answers[0],d.answers[1],item!=null,item?.delivered ?: d.previousDelivery)
+    val next=nextStep(d.hosting,d.answers[0],d.answers[1],item!=null)
     Panel {
-        Text(uiText("What needs checking?|想检查什么？|¿Qué quieres comprobar?|Was prüfen?|Neyi kontrol edelim?"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf(tr("Calendar event"),tr("New photo"),tr("First activation")).forEachIndexed { i,label ->
-                FilterChip(d.task==i,{d.chooseTask(i)},{Text(label)},border=null,shape=RoundedCornerShape(20.dp))
-            }
-        }
-        d.previousDelivery?.let { Text(uiText(previousLabel(it))) }
         if(item?.reply!=null) Text(item.observations(reportLanguage()).last())
         if(item?.latency!=null) Text("Ping · "+item.latency)
-        if(item?.delivered!=null) Text(if(item.delivered) uiText("Delivery confirmed|已确认送达|Entrega confirmada|Empfang bestätigt|Teslimat doğrulandı")
-            else uiText("Delivery pending|尚未收到新内容|Entrega pendiente|Empfang ausstehend|Teslimat bekleniyor"))
         when(next) {
             Next.ADDRESS -> {
                 Heading(uiText("Find your display|先确认日历地址|Localiza la pantalla|Display finden|Ekranınızı bulun"))
                 Button({d.sheet="Display"},Modifier.fillMaxWidth()) { Text(uiText(checkIp)) }
             }
-            Next.DELIVERY -> {
-                DeliveryActions(d)
-                TextButton({d.sheet="Display"}) { Text(uiText(checkIp)) }
-            }
             Next.HOTSPOT -> {
-                if(d.task==2) Text(tr("Try setup once per network. Stop as soon as the display activates."))
                 Button({d.go(Page.HOTSPOT)},Modifier.fillMaxWidth()) {
-                    Text(if(d.task==2 && !d.hosting && d.answers[0]==0) tr("Home Wi-Fi") else tr("Compare with a hotspot"))
+                    Text(tr("Compare with a hotspot"))
                 }
             }
             Next.REPORT -> Button({d.go(Page.REPORT)},Modifier.fillMaxWidth()) { Text(tr("Preview report")) }
         }
-        if(item?.delivered!=null) TextButton({ d.sheet="Display" }) { Text(uiText("Edit result|修改送达记录|Editar resultado|Ergebnis ändern|Sonucu düzenle")) }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             if(!d.paired && !d.hasSaved && d.usbDisplay==null)
                 TextButton({d.go(Page.DEVICES)}) { Text(uiText(diagnosticTitle)+" · "+uiText(wirelessTitle)+" / USB") }
@@ -93,25 +78,6 @@ internal const val newTarget="Start with another display|更换设备并重新�
         text={Text(uiText("Disconnect and clear this diagnosis?|断开连接并清除此轮诊断结果？|¿Desconectar y borrar el diagnóstico?|Verbindung trennen und Diagnose löschen?|Bağlantı kesilip tanı temizlensin mi?"))},
         confirmButton={TextButton({d.resetDiagnosis();d.index=-1;reset=false}) { Text(uiText(newTarget)) }},
         dismissButton={TextButton({reset=false}) { Text(tr("Done")) }})
-}
-
-internal fun previousLabel(delivered:Boolean)=if(delivered)
-    "Previous network · received|上次网络 · 已收到|Red anterior · recibido|Vorheriges Netz · erhalten|Önceki ağ · alındı"
-    else "Previous network · pending|上次网络 · 尚未收到|Red anterior · pendiente|Vorheriges Netz · ausstehend|Önceki ağ · bekliyor"
-
-@Composable internal fun DeliveryActions(d:Doctor,enabled:Boolean=true) {
-    if(d.task==2) return
-    Text(if(d.task==0) uiText("Send a new event from another network. Did it arrive?|从另一个网络新建一条日程，日历收到了吗？|Envía un evento desde otra red. ¿Llegó?|Neuer Termin aus anderem Netz angekommen?|Başka ağdan yeni etkinlik geldi mi?")
-        else uiText("Send a photo from another network. Did it arrive?|从另一个网络发一张照片，日历收到了吗？|Envía una foto desde otra red. ¿Llegó?|Neues Foto aus anderem Netz angekommen?|Başka ağdan yeni fotoğraf geldi mi?"))
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf(true,false).forEach { arrived ->
-            FilterChip(selected=d.evidence?.delivered==arrived,onClick={d.recordDelivery(arrived)},enabled=enabled,
-                label={Text(if(arrived) uiText("Received|已收到|Recibido|Erhalten|Alındı")
-                    else uiText("Still waiting|还没收到|En espera|Noch offen|Bekliyorum"))},
-                shape=RoundedCornerShape(20.dp),border=null,
-                colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.background))
-        }
-    }
 }
 
 internal const val diagnoseLabel="Check display now|直接诊断日历|Diagnosticar pantalla|Display prüfen|Ekranı denetle"

@@ -79,7 +79,6 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val routers = data.getJSONArray("routers")
     val outcomes = data.getJSONArray("outcomes")
     internal val spots = mutableStateMapOf<Int, Spot>()
-    internal var calendarTrial by mutableStateOf(CalendarSession())
     internal var icsSummary by mutableStateOf<String?>(null)
     internal var stabilitySummary by mutableStateOf<String?>(null)
     internal var serviceSummary by mutableStateOf<String?>(null)
@@ -90,17 +89,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal var apGeneration by mutableIntStateOf(0)
     private var accessPoint:String? = null
     internal fun activeWifi() = network?.takeUnless { portal }
-    internal var task by mutableIntStateOf(0)
-    internal var trialId by mutableStateOf(newTrialId())
-    internal val taskLabel get() = listOf(tr("Calendar event"), tr("New photo"), tr("First activation"))[task]
-    internal val activated get() = task==2 && 1 in answers
-    fun chooseTask(next:Int) {
-        if(task==next) return
-        task=next
-        val retained=evidence?.copy(delivered=null)
-        clearComparison()
-        evidence=retained
-    }
+    internal val activated get() = 1 in answers
     var index by mutableIntStateOf(-1)
     var router by mutableIntStateOf(0)
     val model get() = devices.optJSONObject(index)
@@ -111,15 +100,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     private val snapshots = mutableStateMapOf<Int,String>()
     var hosting by mutableStateOf(prefs.getBoolean("hosting",false))
         private set
-    internal var previousDelivery by mutableStateOf<Boolean?>(null)
-        private set
     private fun archiveAddress() {
-        evidence?.delivered?.let { previousDelivery=it }
         evidence=null
-    }
-    internal fun recordDelivery(arrived:Boolean) {
-        previousDelivery=null
-        evidence=evidence?.copy(delivered=arrived)
     }
     fun changeHost(value:Boolean) {
         if (running || value == hosting) return
@@ -136,11 +118,9 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         if (testingStep >= 0) stop()
         answers=listOf(0,0,0)
         snapshots.clear()
-        previousDelivery=null
         evidence=null
         receipt=null
         serviceSummary=null
-        trialId = newTrialId()
     }
     fun resetDiagnosis() {
         stop()
@@ -152,19 +132,14 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         spots.clear()
         icsSummary=null
         stabilitySummary=null
-        calendarTrial=CalendarSession()
     }
     val advice get() = when {
-        answers.all { it==0 } && evidence?.delivered==true -> "You confirmed delivery. Repeat after a change.|已确认本次送达。调整设置后可重复此检查。|Entrega confirmada. Repite tras un cambio.|Empfang bestätigt. Nach Änderungen erneut prüfen.|Teslimat doğrulandı. Değişiklikten sonra tekrarlayın.".localized(Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language)
-        answers.all { it==0 } && evidence?.delivered==false -> tr("Compare with a hotspot")
-        activated -> tr("Activation succeeded. Keep the display paired. Choose an event or photo to test delivery.")
-        task==2 && answers.take(2).all { it!=0 } -> tr("Check the setup code, account and service status before trying again.")
-        task==2 -> tr("Try setup once per network. Stop as soon as the display activates.")
-        hosting && answers[1]==0 -> tr("Check the display over the hotspot. Record only the selected task.")
-        else -> tr(data.getJSONObject("results").getString(answers.joinToString("")))
+        activated -> "Activation succeeded|激活成功|Activación correcta|Aktivierung erfolgreich|Etkinleştirme başarılı".localized(Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language)
+        answers.take(2).all { it!=0 } -> tr("Check the setup code, account and service status before trying again.")
+        else -> tr("Try setup once per network. Stop as soon as the display activates.")
     }
     internal fun findings(includeReceipt:Boolean=true) = listOfNotNull(
-        calendarTrial.report(), icsSummary, if(includeReceipt) receipt?.description() else null, stabilitySummary, serviceSummary, placementSummary(spots)
+        icsSummary, if(includeReceipt) receipt?.description() else null, stabilitySummary, serviceSummary, placementSummary(spots)
     )
     private var stack by mutableStateOf(listOf(Page.CHECK))
     internal val page get()=stack.last()
@@ -238,7 +213,6 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             add("Display settings confirmed|已核对日历设置|Datos confirmados|Displaydaten bestätigt|Ekran doğrulandı".localized(lang))
             addAll(item.observations(lang))
         }
-        previousDelivery?.let { add(previousLabel(it).localized(lang)) }
         linked?.let { device ->
             add("Android · "+device.android)
             addAll(device.health?.lines(lang).orEmpty())
@@ -246,13 +220,12 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         }
         addAll(findings())
         add("Interpretation|分析建议|Interpretación|Einschätzung|Yorum".localized(lang)+" · "+compatibility())
-        add(taskLabel)
-        answers.take(if(task==2) 2 else 3).forEachIndexed { i, answer ->
-            if (activated && answer==0) return@forEachIndexed
+        answers.take(2).forEachIndexed { i, answer ->
+            if (answer==0 && snapshots[i]==null) return@forEachIndexed
             val label=stages.getJSONObject(i).getString("name")
             add(ProbeResult.reportLine(tr(label),tr(outcomes.getString(answer)),snapshots[i]?.substringAfter(" · ")))
         }
-        add(advice)
+        if(answers.any { it!=0 }) add(tr("First activation")+" · "+advice)
         add(WEB)
     }.joinToString("\n\n")
 
@@ -466,7 +439,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 IconButton({d.back()}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,uiText("Back|返回|Atrás|Zurück|Geri")) }
                             Text(when(d.page) {
                                 Page.SETTINGS -> tr("Settings")
-                                Page.HOTSPOT -> if(d.task==2) tr("First activation") else tr("Compare with a hotspot")
+                                Page.HOTSPOT -> tr("Compare with a hotspot")
                                 else -> names[d.selected]
                             },Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
                         }
@@ -491,13 +464,6 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                             d.linked?.let { device -> Panel {
                                 DeviceReadings(device)
                             } }
-                            Panel {
-                                Heading(d.taskLabel)
-                                d.previousDelivery?.let { Text(uiText(previousLabel(it))) }
-                                Text(d.advice)
-                                TextButton({ d.go(Page.CHECK) }) { Text(uiText(continueCheck)) }
-                                if(d.hosting) Text(tr("Hotspot on this phone · probe skipped"),color=colors.primary)
-                            }
                             d.receipt?.let { sample ->
                                 Panel {
                                     Text(sample.description(showRadio=true))
@@ -507,10 +473,11 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                             }
                             EvidencePanel(d)
                             PhoneReport(d)
-                            Panel {
-                                Heading(d.taskLabel)
-                                repeat(if(d.task==2) 2 else 3) { i ->
-                                    if (d.activated && d.answers[i]==0) return@repeat
+                            if(d.answers.any { it!=0 } || (0..1).any { d.stepResult(it)!=null }) Panel {
+                                Heading(tr("First activation"))
+                                Text(d.advice)
+                                repeat(2) { i ->
+                                    if (d.answers[i]==0 && d.stepResult(i)==null) return@repeat
                                     ToolRow {
                                         Text(tr(d.stages.getJSONObject(i).getString("name")), Modifier.weight(1f))
                                         Text(if(d.answers[i]==0) tr("Display untested") else tr(d.outcomes.getString(d.answers[i])),fontWeight=FontWeight.SemiBold)
@@ -861,16 +828,6 @@ internal fun JSONObject.bands() = when(getString("band")) {
 
 @Composable private fun Hotspot(d:Doctor) {
     Panel {
-        Heading(tr("Compare the same task"))
-        Choice(listOf(tr("Calendar event"),tr("New photo"),tr("First activation")),d.task,d::chooseTask)
-        Text(uiText("Changing tasks clears the comparison. Switching to hotspot mode keeps it.|切换任务会清空对照记录，切换热点模式会保留记录。|Cambiar de tarea borra los resultados. Cambiar a punto de acceso los conserva.|Aufgabenwechsel löscht den Vergleich. Hotspot-Wechsel behält ihn bei.|Görev değişince sonuçlar silinir. Erişim noktası modunda korunur."), style=MaterialTheme.typography.bodySmall)
-        Text(when(d.task) {
-            0 -> tr("Use a fresh event in the same calendar at each step.")
-            1 -> tr("Use a different photo from the same sender at each step.")
-            else -> d.advice
-        })
-    }
-    Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
             Switch(d.hosting,{ d.changeHost(it) },enabled=!d.running)
@@ -878,14 +835,13 @@ internal fun JSONObject.bands() = when(getString("band")) {
         Text(if(d.hosting) tr("Join the display to this hotspot. Mobile data may apply.")
         else tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional."),style=MaterialTheme.typography.bodyMedium)
     }
-    val order = (if(d.hosting) listOf(1,0,2) else listOf(0,1,2)).filter {
-        d.task!=2 || it!=2 && (!d.activated || d.answers[it]!=0)
+    val order = (if(d.hosting) listOf(1,0) else listOf(0,1)).filter {
+        !d.activated || d.answers[it]!=0
     }
     order.forEach { i ->
         Panel {
             val stage = d.stages.getJSONObject(i)
             Heading(tr(stage.getString("name")))
-            if(d.task==0) CopyLine(d.trialId+"-"+("ABC"[i]))
             if(d.activated) {
                 d.stepResult(i)?.let { Text(tr("Phone ·")+" "+it) }
             } else if (i==1 && d.hosting) {
@@ -893,7 +849,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
             } else {
                 var tips by remember(i) { mutableStateOf(false) }
                 TextButton({tips=!tips}) { Text(if(tips) tr("Hide tips") else tr("How to test")) }
-                if(tips) Text(if(d.task==2) d.advice else tr(stage.getString("tip")))
+                if(tips) Text(d.advice)
                 val current=d.testingStep==i
                 val previous=d.stepResult(i)
                 if(current || (d.connected && !d.portal)) Button({ if(current) d.stop() else d.start(i) },
@@ -903,7 +859,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
                 }
                 previous?.let { Text(tr("Last completed ·") + " "+it,style=MaterialTheme.typography.bodyMedium) }
             }
-            Text(d.taskLabel,style=MaterialTheme.typography.labelLarge)
+            Text(tr("First activation"),style=MaterialTheme.typography.labelLarge)
             if(d.activated) Text(tr(d.outcomes.getString(d.answers[i])))
             else Choice(List(4){tr(d.outcomes.getString(it))},d.answers[i]) { value ->
                 d.answers=d.answers.toMutableList().apply { set(i,value) }

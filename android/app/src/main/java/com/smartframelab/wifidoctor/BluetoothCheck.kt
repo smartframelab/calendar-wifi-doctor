@@ -171,7 +171,7 @@ internal fun BluetoothCheck(close: () -> Unit) {
                         Text(if (modern) tr("Allow Nearby devices to scan. No pairing or saved identifiers.")
                             else tr("Android requires location access for Bluetooth scans. No pairing or saved identifiers."))
                     if (state == ScanState.DONE && services.isEmpty())
-                        Text(tr("Some displays advertise only during setup. Check delivery with a new photo or event."))
+                        Text("Some displays are visible only during setup.|部分设备仅在设置期间可见。|Algunas pantallas solo se ven durante la configuración.|Einige Displays sind nur beim Einrichten sichtbar.|Bazı ekranlar yalnızca kurulum sırasında görünür.".localized(reportLanguage()))
                     if (state != ScanState.UNSUPPORTED) Button({
                         if (state == ScanState.ACTIVE) state = ScanState.STOPPED
                         else {

@@ -45,8 +45,8 @@ internal fun Tools(d: Doctor) {
         tr("Connection stability")+" · "+tr("API test"),listOf(
         tr("Network details") to "Network",tr("Service status") to "Health",tr("API test") to "Service",
         tr("Connection stability") to "Stability",tr("Nearby Wi-Fi") to "Environment",tr("Compare locations") to "Placement"))
-    group(1,tr("Calendar and display"),tr("Calendar sync test")+" · ICS",listOf(
-        tr("Calendar sync test") to "Calendar",tr("Check an ICS file") to "ICS",tr("Import display result") to "Receipt"))
+    group(1,tr("Calendar and display"),"ICS · "+tr("Import display result"),listOf(
+        tr("Check an ICS file") to "ICS",tr("Import display result") to "Receipt"))
     group(2,uiText("Device access|设备连接与维护|Acceso al dispositivo|Gerätezugriff|Cihaz erişimi"),
         uiText(wirelessTitle)+" · USB · Bluetooth",listOf(
         uiText(diagnosticTitle) to "Devices",tr("Bluetooth services") to "BLE"))
@@ -58,7 +58,6 @@ internal fun Tools(d: Doctor) {
     val sheet=d.sheet
     WirelessKit(d) { d.sheet="" }
     if(sheet.startsWith("Wireless")) return
-    if (sheet == "Calendar") CalendarTrial(d) { d.sheet="" }
     else if (sheet == "ICS") IcsReader(d) { d.sheet="" }
     else if (sheet == "Receipt") ReceiptReader(d) { d.sheet="" }
     else if (sheet == "Health") ServiceHealth(d) { d.sheet="" }
@@ -95,7 +94,7 @@ private fun SignalPanel(d: Doctor) {
             if (d.connected) TextButton({ paused = !paused }) { Text(if (paused) tr("Restart") else tr("Pause")) }
         }
         if (!d.connected) {
-            Text(tr("Connect this phone to Wi-Fi to see signal readings. Hosting a hotspot? Record delivery in Hotspot below."))
+            Text(tr("Connect to Wi-Fi to begin."))
             return@Panel
         }
         val values = history.mapNotNull { it.dbm }

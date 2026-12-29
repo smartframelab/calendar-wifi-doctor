@@ -34,11 +34,11 @@ The phone APK includes the signed Display Agent 0.10.2-dev. The connected screen
 
 ### Android 0.11.0-dev · Follow one display
 
-**Check** starts with an event, photo or first activation. Choose a model if you know it. Otherwise enter the display address, read a photo or look for local services. A reply from an address does not tell you whether the calendar received a change. Check the screen before recording delivery.
+**Check** shows the phone network and prioritizes a connected display. You can enter the IP, read a photo of network settings or look for local services. Android 0.11.3-dev removes manual photo and event delivery trials.
 
 - **Devices** offers connection options above the searchable catalog. Selecting a model takes you back. Use **Start with another display** to separate two units of the same model.
-- **Tools** groups network checks, calendar tests and device access. Use the gear in the upper right for language, appearance, history and About.
-- **Report** collects observations. Choose **Continue diagnosis** to return to Check. Record home and hotspot outcomes in the comparison before changing networks. Live address checks expire when the network changes.
+- **Tools** groups network checks, ICS file checks and device access. Use the gear in the upper right for language, appearance, history and About.
+- **Report** collects network observations and any first activation results you recorded. Live address checks expire when the network changes.
 
 In 0.11.0-dev, tap **Done** after pairing to keep the session available across foreground tabs. Tap **Disconnect** to end it. Leaving the app, changing networks or leaving the connection sheet closed for five minutes ends the session. Only use this on a trusted network. The 0.11.0-dev build used an optional signed offline asset.
 
@@ -46,7 +46,7 @@ In 0.11.0-dev, tap **Done** after pairing to keep the session available across f
 
 Start with **Devices → LAN services**. Tap a service to look up its IPv4 address, then tap a local address to review it. Check it against the display or your router’s connected-device list. You can also enter the address or read a photo of the Wi-Fi page. No debugging access or Agent is needed for these checks.
 
-A Ping reply measures the local path to that address. Send a fresh event or photo from another network and record whether it arrived. A display can receive photos while ignoring Ping. A responsive IP with a missing delivery still leaves account permissions, sync and the vendor service to check. The report labels your observation separately from measured timing.
+A Ping reply measures the local path to that address. A display can ignore Ping even when it has internet access.
 
 If Display Agent is already installed, **System settings** on the display opens Android’s public Wi-Fi, About device, Developer options and Settings pages where available. These shortcuts do not change settings. Some manufacturers hide the launcher icon but still provide the pages. If settings are restricted, contact the owner or manufacturer. A phone cannot launch them remotely through an IP address alone.
 
@@ -123,9 +123,8 @@ Interface labels, guidance and new reports use the selected language. Saved summ
 
 1. Beside the display, choose its exact model under **Devices**. Check the band label. Tap **View model details** for SmartFrameLab’s notes and manufacturer links. A phone on 5 GHz cannot tell you whether the router also offers 2.4 GHz.
 2. In **Check**, review the phone's route and optionally run six requests. A working phone does not prove that the display can join Wi-Fi, activate or reach its own service.
-3. In **Hotspot** (under **Tools** on Android 0.4), try home Wi-Fi, a protected cellular hotspot, then home Wi-Fi again. Keep the display in one place. Send a new item each time. With a second phone providing the hotspot, you can join each network and run an optional phone check.
-   - If this phone provides the hotspot, select **This phone hosts the hotspot**. Record delivery on the display directly. No Wi-Fi probe or Nearby Devices search is needed. Mobile data charges may apply.
-   - Changing the hotspot source, task, router or display clears all three stages in the development build. Stop the activation check as soon as setup succeeds.
+3. On Android 0.11.3-dev, open **Compare with a hotspot** for a display that will not activate. Try home Wi-Fi and a protected hotspot in the same location. Stop once the display activates.
+   - Select **This phone hosts the hotspot** if you provide the connection. The phone skips its Wi-Fi probe. Record the activation result shown on the display. Mobile data charges may apply.
 4. If only the hotspot worked, choose your router and tap **View router guide** to check bands, access rules and pauses. Check the account and firmware before considering a reset. Open **Report**, read the text and choose a recipient in the system share sheet.
 5. In **Settings**, choose System, Light or Dark. Optional history keeps up to five phone summaries. Turning it off clears them.
 
@@ -270,7 +269,7 @@ A tap starts six sequential HTTPS GETs to [the website check file](https://smart
 
 | Result | What to do |
 | --- | --- |
-| 6 of 6 verified | Try delivering a fresh event or photo to the display. This confirms the phone can reach the check file. |
+| 6 of 6 verified | The phone reached the check file on every attempt. The display uses its own connection. |
 | Some requests failed | Read the verified count first. A fast median can come from a single reply. Repeat in the same spot. |
 | Unexpected response | Check for a network sign-in page in a browser. A redirect or an unexpected page alone cannot confirm a captive portal. |
 | HTTP error | The endpoint returned an error status. Try again later before changing router settings. |
@@ -392,6 +391,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.3 | Android development | Network checks without calendar or photo delivery tasks. |
 | 0.11.2 | Android development | Device diagnostics, connected-first transport selection and optional wireless reconnection. |
 | 0.11.1 | Android development | Built-in signed Agent, explicit reinstall and wireless display diagnostics. |
 | 0.11.0 | Android development | Four main destinations, guided checks, grouped tools and foreground wireless sessions. Synchronized measurements remain open. |

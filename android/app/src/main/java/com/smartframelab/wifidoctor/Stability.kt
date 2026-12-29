@@ -119,7 +119,7 @@ internal fun Stability(d: Doctor, close: () -> Unit) {
             if (!success || stats == null) return@LaunchedEffect stop(tr("Network or session changed. Start a new check."))
             d.stabilitySummary = stabilityReport(readings, stats)
             message = if (stats.unverified > 0) ProbeResult.guidance(readings)
-                else tr("All requests verified. Send an event or photo to check the display.")
+                else "All phone requests succeeded.|手机端请求全部成功。|Todas las solicitudes del teléfono se completaron.|Alle Anfragen des Telefons waren erfolgreich.|Tüm telefon istekleri başarılı.".localized(Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language)
             run = null
         } catch (ex: CancellationException) {
             throw ex

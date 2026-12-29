@@ -10,20 +10,20 @@ Keep a single active case for a household display. The person standing in the ki
 
 | Destination | First screen | Routes it owns |
 | --- | --- | --- |
-| Check | Selected display, symptom, latest observation and one primary action | First activation, offline, missing event or photo, intermittent connection. Start without a model. Resume after a tool finishes. |
+| Check | Selected display, symptom, latest observation and one primary action | First activation, offline and intermittent connections. Start without a model. Resume after a tool finishes. |
 | Devices | Current display and connection options | Find a display, manual address, settings photo, model catalog, router profile, wireless pairing, USB and Agent import. Keep physical devices separate from catalog entries. |
-| Tools | Suggested checks for the current symptom, then searchable groups | Network, calendar delivery, hardware and maintenance. A shortcut anywhere opens the same tool with the same input. |
+| Tools | Suggested checks for the current symptom, then searchable groups | Network, calendar files, hardware and maintenance. A shortcut anywhere opens the same tool with the same input. |
 | Report | Current findings and next step | Timeline, home versus hotspot comparison, recent cases, sanitized export and repeat check. |
 
 Move language, appearance, retention, privacy, About and project links into Settings via the top bar. Keep a visible device switcher in all four destinations. Replace numeric tab indices and the hidden hotspot tab with named destinations. Preserve Back, scroll position and the return route after selecting a device or satisfying a prerequisite.
 
 ## One example from start to finish
 
-1. A parent selects **New events are missing**. Show the current phone network and any selected calendar. Skip model selection if unknown.
+1. Show the current phone network and any connected display. Skip model selection if unknown.
 2. No advertised service appears. Offer router client list instructions, typed IPv4 or a settings photo. Confirm the address before sending one Ping. A responding address alone establishes neither identity nor internet access.
-3. Ask the parent to create a harmless new event from a separate connection and confirm receipt on the display. Record pending, received or skipped. Avoid collecting the event body.
-4. If pending, check the selected calendar and sync direction. Repeat with the display on a hotspot. When this phone provides the hotspot, skip phone Wi-Fi checks. Keep the home result as a dated baseline.
-5. If only the hotspot works, recommend checking home network restrictions and repeat on home Wi-Fi. If both fail, check account permissions and service status. A successful delivery with no Ping reply should de-emphasize Ping. Do not diagnose DNS failure from this comparison alone.
+3. Offer the network report after an address check. Leave app-level delivery out of network results.
+4. For first activation issues, compare home Wi-Fi and a hotspot. Stop when activation succeeds.
+5. If only the hotspot works, check home network restrictions. If both fail, check account permissions and service status.
 6. Offer an optional display-side check where it can resolve uncertainty. Report retains the entire sequence, even without enhanced access.
 
 ## Tools by purpose
@@ -31,7 +31,7 @@ Move language, appearance, retention, privacy, About and project links into Sett
 | Group | Existing tools to connect | Proposed additions |
 | --- | --- | --- |
 | Network | Phone radio, signal history, placement, nearby Wi-Fi, LAN services, one-address Ping, five-site requests, API test, stability and hotspot | Align phone and display timestamps, compare stages and mark measurements made on different networks |
-| Calendar delivery | Calendar trial, ICS reader, service status, photo or event receipt | Separate feed access, account sync and visible delivery. Offer a repeat test after a change |
+| Calendar files | ICS reader and service status | Check feed structure separately from network health. |
 | Hardware | Bluetooth services, Agent hardware snapshot, sensors, camera and microphone availability | Explain missing, unavailable, denied and present separately. Never infer recording quality from availability |
 | Maintenance | USB inventory, wireless pairing, signed Agent update, result import, settings shortcuts on the display | Show verified version and last connection. Keep installation separate from diagnostics |
 
@@ -56,7 +56,7 @@ Keep user-confirmed maintenance out of presets. Installation requires the select
 | Proposed milestone | Ship together | Acceptance check |
 | --- | --- | --- |
 | 0.11 | Named routes, four tabs, case owner, single tool registry, settings migration and wireless lifetime | Pair once, visit Report, return to Devices. Keep the session in foreground. Switching target clears it and isolates findings. |
-| 0.12 | Activation and delivery journeys, hotspot comparison, source-tagged report | A quiet display completes the full manual route with no Agent. No phone result is labeled as a display result. |
+| 0.12 | Network and activation checks, hotspot comparison, source-tagged report | A quiet display completes the full manual route with no Agent. No phone result is labeled as a display result. |
 | 0.13 | Read-only action palette, custom presets and capability checks | Partial failure leaves successful checks visible. No preset can install software or modify settings. |
 | 0.14 | Aligned Agent comparison, before/after timeline, private export and accessibility | A report differentiates stale, skipped and failed checks. Test five locales, large type, dark mode, tablet and phone. |
 | 1.0 | Field validation and release gates | Run the [multi-brand checklist](field-validation.md) and [discovery checks](nearby-checks.md). Verify disconnect, redaction, update and recovery on real devices. |

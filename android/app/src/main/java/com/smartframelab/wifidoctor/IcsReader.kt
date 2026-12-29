@@ -86,7 +86,7 @@ internal fun IcsReader(d: Doctor, close: () -> Unit) {
                         Text(tr("Floating times") + " · " + scan.floating)
                         if (scan.floating > 0) Text(tr("A floating time follows the local clock. Check whether that was intended."))
                     }
-                    if (scan.flagged == 0) Text(tr("No issues found in these checks. Delivery still needs a display test."))
+                    if (scan.flagged == 0) Text("No issues found in this file.|文件检查未发现问题。|No se detectaron problemas en el archivo.|Keine Probleme in der Datei gefunden.|Dosyada sorun bulunamadı.".localized(reportLanguage()))
                     scan.findings.forEach { (finding, numbers) ->
                         Panel {
                             Text(tr("Event records") + " · " + numbers.take(4).joinToString(", ") +

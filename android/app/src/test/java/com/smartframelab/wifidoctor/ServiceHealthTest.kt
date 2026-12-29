@@ -17,10 +17,4 @@ class ServiceHealthTest {
         assertFalse(statusObservation("Timeout at private.example").contains("private"))
     }
 
-    @Test fun manualCheckNeedsBothResults() {
-        assertNull(compareService(DeliveryMark.NONE, DeliveryMark.SEEN))
-        assertTrue(compareService(DeliveryMark.SEEN, DeliveryMark.PENDING)!!.contains("display connection"))
-        assertTrue(compareService(DeliveryMark.ERROR, DeliveryMark.SEEN)!!.contains("app account"))
-        assertTrue(compareService(DeliveryMark.PENDING, DeliveryMark.PENDING)!!.contains("source account"))
-    }
 }

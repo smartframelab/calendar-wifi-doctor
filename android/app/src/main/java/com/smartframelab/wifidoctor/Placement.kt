@@ -17,7 +17,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 internal data class Spot(
-    val route: Int, val mhz: Int, val median: Double, val count: Int, val delivery: Int = 0, val ap: Int? = null
+    val route: Int, val mhz: Int, val median: Double, val count: Int, val ap: Int? = null
 ) {
     fun difference(reference: Spot): Double? =
         if (route == reference.route && mhz == reference.mhz && ap == reference.ap) median - reference.median else null
@@ -85,7 +85,7 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tr("Hold the phone still for 10 seconds at each spot. Test delivery only if the display is there too."),
+            Text(uiText("Keep the phone still for 10 seconds at each spot.|每个位置保持手机静止 10 秒。|Mantén el móvil quieto 10 segundos en cada punto.|Telefon an jedem Ort 10 Sekunden ruhig halten.|Her noktada telefonu 10 saniye sabit tutun."),
                 style = MaterialTheme.typography.bodyMedium)
             val first = d.spots[0]
             val second = d.spots[1]
@@ -104,7 +104,6 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
                         }
                         Text(label, style = MaterialTheme.typography.titleMedium)
                         Text("${abs(delta)} dB", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text(tr("Small differences can vary. Repeat the test and check delivery on the display."), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -126,12 +125,6 @@ internal fun Placement(d: Doctor, close: () -> Unit) {
                             active = i
                         }, Modifier.fillMaxWidth(), enabled = active < 0 && d.connected) {
                             Text(if (spot == null) tr("Measure signal") else tr("Measure again"))
-                        }
-                    }
-                    if (spot != null && active < 0) {
-                        Text(tr("Display delivery"), style = MaterialTheme.typography.labelLarge)
-                        Choice(List(4) { tr(d.outcomes.getString(it)) }, spot.delivery) {
-                            d.spots[i] = spot.copy(delivery = it)
                         }
                     }
                 }
