@@ -56,7 +56,7 @@ internal fun Tools(d: Doctor) {
 @Composable internal fun ActiveSheet(d:Doctor) {
     val sheet=d.sheet
     WirelessKit(d) { d.sheet="" }
-    if(sheet=="Wireless") return
+    if(sheet.startsWith("Wireless")) return
     if (sheet == "Calendar") CalendarTrial(d) { d.sheet="" }
     else if (sheet == "ICS") IcsReader(d) { d.sheet="" }
     else if (sheet == "Receipt") ReceiptReader(d) { d.sheet="" }

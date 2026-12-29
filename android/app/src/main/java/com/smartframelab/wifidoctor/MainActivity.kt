@@ -175,7 +175,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal var linked by mutableStateOf<WirelessInfo?>(null)
     internal var wirelessEpoch by mutableIntStateOf(0)
     internal fun disconnect() {
-        if(sheet=="Wireless") sheet=""
+        if(sheet.startsWith("Wireless")) sheet=""
         wirelessTarget=""
         wirelessEpoch++
         paired=false
@@ -228,6 +228,11 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             addAll(item.observations(lang))
         }
         previousDelivery?.let { add(previousLabel(it).localized(lang)) }
+        linked?.let { device ->
+            add("Android · "+device.android)
+            addAll(device.health?.lines(lang).orEmpty())
+            device.installed?.let { add("Display Agent · #$it") }
+        }
         addAll(findings())
         add("Interpretation|分析建议|Interpretación|Einschätzung|Yorum".localized(lang)+" · "+compatibility())
         add(taskLabel)
@@ -295,7 +300,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
-            if(paired || sheet=="Wireless") disconnect()
+            if(paired || sheet.startsWith("Wireless")) disconnect()
             archiveAddress()
             serviceSummary = null
             stabilitySummary = null
@@ -463,7 +468,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                         }
                         TextButton({d.disconnect()}) { Text(uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")) }
                     }
-                    if(d.page in listOf(Page.CHECK,Page.TOOLS,Page.REPORT)) CurrentDisplay(d)
+                    if(!d.paired && d.page in listOf(Page.CHECK,Page.TOOLS,Page.REPORT)) CurrentDisplay(d)
                     when(d.page) {
                         Page.CHECK -> Check(d)
                         Page.DEVICES -> Devices(d)
@@ -472,8 +477,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                         Page.REPORT -> {
 
                             d.linked?.let { device -> Panel {
-                                Heading(device.model+" · Android "+device.android)
-                                Text("Display Agent · "+(device.installed?.let { "#$it" } ?: "—"))
+                                DeviceReadings(device)
                             } }
                             Panel {
                                 Heading(d.taskLabel)

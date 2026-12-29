@@ -32,7 +32,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     val network=d.activeWifi()
     val space=if(d.hosting) null else ctx.space(network)
     var ip by remember { mutableStateOf("") }
-    val visible=d.sheet=="Wireless"
+    val visible=d.sheet.startsWith("Wireless")
     var port by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var pairPort by remember { mutableStateOf<Int?>(null) }
@@ -44,7 +44,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     var done by remember { mutableStateOf(false) }
 
     DisposableEffect(owner,network,space) {
-        val stop=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP && (d.paired || d.sheet=="Wireless")) d.disconnect() }
+        val stop=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP && (d.paired || d.sheet.startsWith("Wireless"))) d.disconnect() }
         owner?.lifecycle?.addObserver(stop)
         onDispose {
             owner?.lifecycle?.removeObserver(stop)
@@ -105,8 +105,10 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                         when {
                             install -> link.installConfirmed(ctx,requireNotNull(prior))
                             paired -> {
-                                link.disconnect()
-                                check(link.connect(target,number))
+                                if(prior==null || !link.isConnected) {
+                                    link.disconnect()
+                                    check(link.connect(target,number))
+                                }
                                 connected=true
                                 link.inspect(ctx)
                             }
@@ -150,9 +152,15 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
             } finally { busy=false }
         }
     }
-    val installLabel=uiText("Install or update|安装或更新|Instalar o actualizar|Installieren oder aktualisieren|Yükle veya güncelle")
+    LaunchedEffect(d.sheet) {
+        when(d.sheet) {
+            "WirelessCheck" -> if(info!=null && !busy) runStep()
+            "WirelessInstall" -> if(info!=null && !busy) confirm=true
+        }
+    }
+    val installLabel=uiText(info?.actionLabel() ?: "Install or update|安装或更新|Instalar o actualizar|Installieren oder aktualisieren|Yükle veya güncelle")
     val end=uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")
-    if(confirm) AlertDialog(onDismissRequest={confirm=false}, title={Text(installLabel)},
+    if(confirm && info!=null) AlertDialog(onDismissRequest={confirm=false}, title={Text(installLabel)},
         text={Text("Display Agent ${info?.version} → ${info?.model} ($ip)")},
         confirmButton={TextButton({confirm=false;runStep(true)}) { Text(installLabel) }},
         dismissButton={TextButton({confirm=false}) { Text(uiText("Cancel|取消|Cancelar|Abbrechen|İptal")) }})
@@ -160,7 +168,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
         properties=ModalBottomSheetProperties(securePolicy=SecureFlagPolicy.SecureOn)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Heading(uiText(wirelessTitle))
-            Text(uiText("Use a trusted Wi-Fi network. Turn off wireless debugging and forget this phone on the display when finished.|请使用可信 Wi-Fi。完成后在日历上忘记此手机并关闭无线调试。|Usa una red de confianza. Al terminar, olvida el teléfono y desactiva la depuración.|Vertrautes WLAN verwenden. Danach Telefon entfernen und Debugging ausschalten.|Güvenilir Wi-Fi kullanın. Bitince telefonu unutun ve hata ayıklamayı kapatın."))
+            if(info==null) Text(uiText("Use a trusted Wi-Fi network. Turn off wireless debugging and forget this phone on the display when finished.|请使用可信 Wi-Fi。完成后在日历上忘记此手机并关闭无线调试。|Usa una red de confianza. Al terminar, olvida el teléfono y desactiva la depuración.|Vertrautes WLAN verwenden. Danach Telefon entfernen und Debugging ausschalten.|Güvenilir Wi-Fi kullanın. Bitince telefonu unutun ve hata ayıklamayı kapatın."))
             if(space==null) Text(uiText("Join the display’s Wi-Fi first.|请先让手机和日历连接同一 Wi-Fi。|Conéctate a la misma red.|Mit demselben WLAN verbinden.|Aynı Wi-Fi ağına bağlanın."))
             else if(info==null) {
                 if(!paired) Text("1 / 2 · Android 11+\n"+uiText("Display → Developer options → Wireless debugging → Pair device with pairing code|日历 → 开发者选项 → 无线调试 → 使用配对码配对设备|Opciones de desarrollador → Depuración inalámbrica → Vincular con código|Entwickleroptionen → Drahtloses Debugging → Mit Code koppeln|Geliştirici seçenekleri → Kablosuz hata ayıklama → Kodla eşleştir"))
@@ -180,10 +188,11 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 }
             }
             info?.let { result ->
-                Heading("${result.model} · Android ${result.android}")
-                Text("$ip:$port")
-                Text("Display Agent · "+(result.installed?.let { "#$it" } ?: uiText("Not installed|未安装|Sin instalar|Nicht installiert|Yüklü değil")))
-                if(result.canInstall) Button({confirm=true},enabled=!busy) { Text("$installLabel · ${result.version}") }
+                DeviceReadings(result)
+                Button({runStep()},Modifier.fillMaxWidth(),enabled=!busy) { Text(uiText(diagnoseLabel)) }
+                if(result.canInstall || result.current) FilledTonalButton({confirm=true},Modifier.fillMaxWidth(),enabled=!busy) {
+                    Text("$installLabel · ${result.version}")
+                }
                 if(done) Text("✓ Display Agent ${result.version}")
             }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())

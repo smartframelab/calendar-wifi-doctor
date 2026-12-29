@@ -21,11 +21,12 @@ internal fun agentCode(line:String):Long? {
 }
 
 internal data class WirelessInfo(val model:String,val android:String,val installed:Long?,
-                                 val bundled:Long?,val version:String?) {
+                                 val bundled:Long?,val version:String?,val health:DisplayHealth?=null) {
+    val current get()=bundled!=null && installed==bundled
     val canInstall get() = bundled!=null && (installed==null || installed<bundled)
 }
 
-// The private key exists only for the life of this sheet.
+// The private key exists only for the foreground session.
 internal class WirelessSession : AbsAdbConnectionManager() {
     private val identity=HeldCertificate.Builder().rsa2048().commonName("SmartFrameLab Wi-Fi Doctor").build()
     override fun getPrivateKey()=identity.keyPair.private
@@ -51,6 +52,18 @@ internal class WirelessSession : AbsAdbConnectionManager() {
     }
 
     private fun installed()=parseAgentReply(response("cmd package list packages --show-versioncode com.smartframelab.displayagent && echo SFL_DONE"))
+    private fun diagnose():DisplayHealth {
+        fun optional(command:String)=try { response(command) } catch(e:java.io.IOException) {
+            if(!isConnected || Thread.currentThread().isInterrupted) throw e
+            ""
+        }
+        val wifi=optional("cmd wifi status | grep -oE 'Wifi is (enabled|disabled|not connected|connected to)|Supplicant state: [A-Z_]+|RSSI: -?[0-9]+|Frequency: [0-9]+|Link speed: [0-9]+'")
+        val caps=optional("dumpsys connectivity | grep 'NetworkAgentInfo.*WIFI.*state: CONNECTED/' | grep -oE 'Capabilities: [A-Z0-9_&]+'")
+        val auto=optional("settings get global auto_time")
+        val time=optional("date +%s")
+        return displayHealth(wifi,caps,time,auto,System.currentTimeMillis()/1000)
+    }
+
     @Suppress("DEPRECATION")
     fun inspect(context:Context):WirelessInfo {
         val model=response("getprop ro.product.model")
@@ -62,12 +75,12 @@ internal class WirelessSession : AbsAdbConnectionManager() {
             val version=runCatching { context.bundledAgent(file) }.getOrNull()
             val info=version?.let { context.packageManager.getPackageArchiveInfo(file.path,0) }
             val bundled=info?.let { if(Build.VERSION.SDK_INT>=28) it.longVersionCode else it.versionCode.toLong() }
-            WirelessInfo(model,release,code,bundled,version)
+            WirelessInfo(model,release,code,bundled,version,diagnose())
         } finally { file.delete() }
     }
 
     fun installConfirmed(context:Context, prior:WirelessInfo):WirelessInfo {
-        check(prior.canInstall && installed()==prior.installed)
+        check((prior.canInstall || prior.current) && installed()==prior.installed)
         val file=File.createTempFile("agent",".apk",context.cacheDir)
         try {
             check(context.bundledAgent(file)==prior.version)

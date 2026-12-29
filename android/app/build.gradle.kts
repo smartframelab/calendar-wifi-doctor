@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application") version "9.5.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
@@ -10,8 +12,8 @@ android {
         applicationId = "com.smartframelab.wifidoctor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.11.0-dev"
+        versionCode = 23
+        versionName = "0.11.1-dev"
     }
     sourceSets["main"].assets.srcDir("../../shared")
     buildFeatures { compose = true; buildConfig = true }
@@ -32,8 +34,18 @@ dependencies {
 }
 android.sourceSets.getByName("main").kotlin.srcDir("../protocol")
 
-// Optional offline copy. Supply a directory containing only a signed DisplayAgent.apk.
-providers.gradleProperty("offlineAgentDir").orNull?.let { dir ->
-    require(file(dir).listFiles()?.map { it.name } == listOf("DisplayAgent.apk"))
-    android.sourceSets.getByName("main").assets.srcDir(dir)
+// Always ship the signed Agent. Reject missing and unexpected release inputs.
+val offlineDir=providers.gradleProperty("offlineAgentDir").orNull?.let { file(it) } ?: rootProject.file("offline")
+android.sourceSets.getByName("main").assets.srcDir(offlineDir)
+val verifyAgent by tasks.registering {
+    val apk=offlineDir.resolve("DisplayAgent.apk")
+    inputs.file(apk)
+    doLast {
+        require(offlineDir.listFiles()?.singleOrNull()==apk) { "Expected only DisplayAgent.apk" }
+        val hash=MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        check(hash=="df318f47d2821fce6cd011897717d66509e6665f82766e60592cb22986106693") {
+            "Unexpected Display Agent asset"
+        }
+    }
 }
+tasks.named("preBuild") { dependsOn(verifyAgent) }

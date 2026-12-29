@@ -25,6 +25,16 @@ internal const val newTarget="Start with another display|更换设备并重新�
 }
 
 @Composable internal fun JourneyPanel(d:Doctor) {
+    if(d.paired) {
+        Panel {
+            WirelessActions(d)
+            if(d.linked!=null) {
+                TextButton({d.go(Page.REPORT)}) { Text(tr("Preview report")) }
+                TextButton({d.go(Page.HOTSPOT)}) { Text(tr("Compare with a hotspot")) }
+            }
+        }
+        return
+    }
     val item=d.evidence
     val next=nextStep(d.hosting,d.task==2,d.answers[0],d.answers[1],item!=null,item?.delivered ?: d.previousDelivery)
     Panel {
@@ -67,13 +77,13 @@ internal const val newTarget="Start with another display|更换设备并重新�
 @Composable internal fun DeviceActions(d:Doctor) {
     var reset by remember { mutableStateOf(false) }
     Panel {
-        Heading(d.model?.getString("name") ?: d.linked?.model ?: tr("My display"))
+        if(d.linked==null) Heading(d.model?.getString("name") ?: tr("My display"))
+        WirelessActions(d)
         d.model?.let { Text(it.bands()); DetailLink(tr("View model details"),d.web) }
         d.evidence?.fields?.ip?.takeIf { it.isNotEmpty() }?.let { Text("IPv4 · $it") }
-        Button({d.sheet="Display"},Modifier.fillMaxWidth()) { Text(uiText(checkIp)) }
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(!d.paired) FilledTonalButton({d.sheet="Display"},Modifier.fillMaxWidth()) { Text(uiText(checkIp)) }
+        if(!d.paired) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             NearbyLink(d)
-            TextButton({ d.sheet="Wireless" }) { Text(uiText(wirelessTitle)) }
             TextButton({ d.sheet="USB" }) { Text(uiText(usbTitle)) }
         }
         if(d.index>=0 || d.evidence!=null || d.paired || d.receipt!=null || d.answers.any { it!=0 })
@@ -101,5 +111,41 @@ internal fun previousLabel(delivered:Boolean)=if(delivered)
                 shape=RoundedCornerShape(20.dp),border=null,
                 colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.background))
         }
+    }
+}
+
+internal const val diagnoseLabel="Check display now|直接诊断日历|Diagnosticar pantalla|Display prüfen|Ekranı denetle"
+internal const val agentUnavailable="Bundled Agent unavailable or invalid|内置安装包不可用或校验失败|Paquete no válido|Paket ungültig|Paket geçersiz"
+internal fun WirelessInfo.actionLabel()=when {
+    current -> "Reinstall Agent|重装 Agent|Reinstalar Agent|Agent neu installieren|Agent’ı tekrar yükle"
+    installed==null -> "Install Agent|安装 Agent|Instalar Agent|Agent installieren|Agent yükle"
+    else -> "Update Agent|更新 Agent|Actualizar Agent|Agent aktualisieren|Agent’ı güncelle"
+}
+@Composable internal fun DeviceReadings(device:WirelessInfo) {
+    Heading(device.model+" · Android "+device.android)
+    device.health?.lines(reportLanguage())?.forEach { Text(it) }
+    Text(when {
+        device.bundled==null -> uiText(agentUnavailable)
+        device.current -> "Display Agent · "+device.version+" · "+uiText("Up to date|与内置版一致|Actualizado|Aktuell|Güncel")
+        device.installed==null -> "Display Agent · "+uiText("Not installed|未安装|Sin instalar|Nicht installiert|Yüklü değil")
+        device.canInstall -> "Display Agent · #"+device.installed+" → "+device.version
+        else -> "Display Agent · #"+device.installed+" · "+uiText("Newer than bundled|高于内置版本|Más reciente|Neuere Version|Daha yeni")
+    },style=MaterialTheme.typography.bodyMedium)
+}
+
+@Composable internal fun WirelessActions(d:Doctor) {
+    val device=d.linked
+    if(device!=null) {
+        DeviceReadings(device)
+        Button({d.sheet="WirelessCheck"},Modifier.fillMaxWidth()) { Text(uiText(diagnoseLabel)) }
+        if(device.canInstall || device.current) FilledTonalButton({d.sheet="WirelessInstall"},Modifier.fillMaxWidth()) {
+            Text(uiText(device.actionLabel())+" · "+device.version)
+        }
+    } else {
+        Button({d.sheet="Wireless"},Modifier.fillMaxWidth()) {
+            Text(if(d.paired) uiText("Connect and check|连接并检查|Conectar y comprobar|Verbinden und prüfen|Bağlan ve kontrol et")
+                else uiText("Wireless diagnosis & Agent|无线诊断与安装 Agent|Diagnóstico inalámbrico y Agent|WLAN-Diagnose und Agent|Kablosuz tanı ve Agent"))
+        }
+        if(!d.paired) Text(uiText("Pair with the display to check Wi-Fi and install the bundled Agent offline.|先配对并连接日历，即可读取 Wi-Fi 状态或离线安装内置 Agent。|Vincula la pantalla para comprobar Wi-Fi e instalar Agent.|Display koppeln, WLAN prüfen und Agent offline installieren.|Wi-Fi denetimi ve çevrimdışı Agent kurulumu için eşleştirin."),style=MaterialTheme.typography.bodySmall)
     }
 }

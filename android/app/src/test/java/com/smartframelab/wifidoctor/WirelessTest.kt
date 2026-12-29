@@ -50,3 +50,30 @@ class WirelessReadTest {
         assertEquals(17L,parseAgentReply("package:com.smartframelab.displayagent versionCode:17\nSFL_DONE"))
     }
 }
+
+class DisplayHealthTest {
+    private val sample="Wifi is connected to\nSupplicant state: COMPLETED\nRSSI: -35\nLink speed: 78\nFrequency: 2412"
+    @Test fun separateWifiAndInternet() {
+        val h=displayHealth(sample,"Capabilities: INTERNET&VALIDATED&TRUSTED","1001","1",1000)
+        assertEquals(DisplayHealth(true,-35,2412,78,true,1L,true),h)
+        assertEquals(false,displayHealth(sample,"Capabilities: INTERNET&NOT_VALIDATED","0","0",1000).validated)
+        assertNull(displayHealth(sample,"unknown","","",0).validated)
+        assertNull(displayHealth(sample,"Capabilities: INTERNET\nCapabilities: INTERNET&VALIDATED","","",0).validated)
+    }
+    @Test fun unsupportedFieldsStayUnknown() {
+        val h=displayHealth("Wifi is not connected\nRSSI: -127\nLink speed: -1","Capabilities: INTERNET&VALIDATED","Error","null",0)
+        assertEquals(DisplayHealth(false,null,null,null,null,null,null),h)
+    }
+    @Test fun clockAndSignalWarnings() {
+        val h=displayHealth(sample.replace("-35","-83"),"","123","0",1000)
+        assertTrue(h.lines("zh").any { "信号偏弱" in it })
+        assertTrue(h.lines("zh").any { "校准" in it })
+    }
+    @Test fun explicitRepairOnlyForSameVersion() {
+        val agent=WirelessInfo("10K1","11",20,20,"0.10.2-dev")
+        assertTrue(agent.current)
+        assertFalse(agent.canInstall)
+        assertFalse(agent.copy(installed=21).current)
+        assertFalse(agent.copy(installed=null,bundled=null).current)
+    }
+}
