@@ -16,6 +16,10 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.7-dev · Display resource monitor
+
+On Display Agent 0.10.5-dev, open **Portal diagnostics** to see used and total RAM and internal storage in GiB. RAM usage uses Android’s available-memory estimate. Storage covers the data partition. Where available, the display shows 1-, 5- and 15-minute load averages alongside the core count. The readings refresh every five seconds while visible. Tap the gear beside **Exit diagnostics** to open the settings menu.
+
 ### Android 0.11.6-dev · Device tools
 
 **Tools** opens with shortcuts for portal diagnostics, files, terminal, device info, network and installed apps. Connect the display first. A USB connection still requires authorization on the display. The local test hotspot can be started separately.
@@ -57,7 +61,7 @@ On your own display, enable Android Wireless debugging. In **Devices → Device 
 
 The phone reads the display’s Wi-Fi association, frequency, signal level, reported link rate, Android internet validation, clock offset and automatic time setting where supported. Link rate is not download speed. Android validation cannot prove calendar delivery. Unsupported readings stay unavailable. Report includes the live summary while connected.
 
-The phone APK includes the signed Display Agent 0.10.4-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
+The phone APK includes the signed Display Agent 0.10.5-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
 
 ### Android 0.11.0-dev · Follow one display
 
@@ -418,6 +422,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.7 | Android development | Live resource meters and compact settings on the display. |
 | 0.11.6 | Android development | Device tool shortcuts, Wireless and USB tabs, local and remote display exit. |
 | 0.11.5 | Android development | Compact device view, shared files, APK confirmation, typed checks and portal diagnostics. |
 | 0.11.4 | Android development | Connected device details, network diagnostics, searchable packages and read-only terminal. |

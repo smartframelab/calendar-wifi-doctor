@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartframelab.displayagent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.10.4-dev"
+        versionCode = 23
+        versionName = "0.10.5-dev"
     }
     buildFeatures { compose = true }
 }
@@ -25,6 +25,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.08.00"))
     implementation("androidx.activity:activity-compose:1.12.0")
     implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
 }
 
 // Package the same license notices without bundling the phone catalog.

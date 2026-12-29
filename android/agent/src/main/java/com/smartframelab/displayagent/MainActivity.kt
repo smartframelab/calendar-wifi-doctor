@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -208,7 +210,6 @@ private fun DisplayCheck() {
                     if (job == null) OutlinedButton({
                         context.startActivity(android.content.Intent(context,PortalActivity::class.java))
                     },Modifier.fillMaxWidth()) { Text(portalTitle.localized(resources.configuration.locales[0].language)) }
-                    if (job == null) SettingsLinks(context,resources.configuration.locales[0].language)
                     key(manager.activeNetwork) { PathPanel(resources.configuration.locales[0].language) }
                     var counter by remember { mutableIntStateOf(0) }
                     var samples by remember(counter, info) { mutableStateOf(emptyMap<Fact,String>()) }
@@ -352,7 +353,9 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier, exp
     var open by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
     val title="System settings|系统设置|Ajustes del sistema|Systemeinstellungen|Sistem ayarları".localized(lang)
-    OutlinedButton({open=true;blocked=false},Modifier.fillMaxWidth()) { Text(title) }
+    IconButton({open=true;blocked=false},Modifier.size(48.dp)) {
+        Icon(Icons.Filled.Settings,contentDescription=title,modifier=Modifier.size(22.dp))
+    }
     if(open) AlertDialog(onDismissRequest={open=false},title={Text(title)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Open a system page on this display. Only enable debugging on your own device. Turn it off when finished.|仅打开本机系统页面。仅在自己的设备上启用调试，用完请关闭。|Activa la depuración solo en tu dispositivo y desactívala al terminar.|Debugging nur am eigenen Gerät aktivieren und danach ausschalten.|Yalnızca kendi cihazınızda hata ayıklamayı açın ve işiniz bitince kapatın.".localized(lang))
@@ -433,7 +436,7 @@ class PortalActivity : ComponentActivity() {
                             Button({revision++}) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
                             OutlinedButton({finish()}) { Text("Close|关闭|Cerrar|Schließen|Kapat".localized(lang)) }
                         }
-                        SettingsLinks(ctx,lang)
+                        PortalResources(lang,revision)
                         if(!granted && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH)) {
                             Text("Nearby devices permission lets this page read Bluetooth status.|附近设备权限仅用于读取本机蓝牙开关状态。|Permite leer el estado de Bluetooth.|Berechtigung für den Bluetooth-Status.|Bluetooth durumunu okumak için izin gerekir.".localized(lang))
                             OutlinedButton({ask.launch(permission)}) { Text("Check Bluetooth|检查蓝牙|Ver Bluetooth|Bluetooth prüfen|Bluetooth kontrolü".localized(lang)) }
@@ -467,8 +470,11 @@ class ExitActivity : android.app.Activity() {
         .getString("language","").orEmpty().ifBlank { LocalConfiguration.current.locales[0].language }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding()) {
-            TextButton({exitDisplay(activity)},Modifier.align(Alignment.End).padding(horizontal=12.dp)) {
-                Text("Exit diagnostics|退出诊断|Salir del diagnóstico|Diagnose beenden|Tanıdan çık".localized(lang))
+            Row(Modifier.align(Alignment.End).padding(end=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(activity is PortalActivity || activity is MainActivity) SettingsLinks(activity,lang)
+                TextButton({exitDisplay(activity)}) {
+                    Text("Exit diagnostics|退出诊断|Salir del diagnóstico|Diagnose beenden|Tanıdan çık".localized(lang))
+                }
             }
             Box(Modifier.weight(1f)) { body() }
         }
