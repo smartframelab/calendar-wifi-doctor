@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import java.util.Locale
@@ -398,51 +400,68 @@ class PortalActivity : ComponentActivity() {
             if(locale.isNotBlank()) config.setLocale(Locale.forLanguageTag(locale))
             val res=createConfigurationContext(config).resources
             val lang=res.configuration.locales[0].language
-            val manager=getSystemService(android.net.ConnectivityManager::class.java)
             val permission=android.Manifest.permission.BLUETOOTH_CONNECT
+            val fine=android.Manifest.permission.ACCESS_FINE_LOCATION
             val ask=androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { revision++ }
-            var info by remember { mutableStateOf<DeviceInfo?>(null) }
-            var failed by remember { mutableStateOf(false) }
-            var status by remember { mutableStateOf("") }
+            var requestedName by remember { mutableStateOf(false) }
+            var denied by remember { mutableStateOf(false) }
+            val locate=androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+                    requestedName=it[fine]==true
+                    denied=!requestedName
+                    revision++
+                }
+            var state by remember { mutableStateOf<PortalState?>(null) }
             var granted by remember { mutableStateOf(false) }
+            var showName by remember { mutableStateOf(false) }
+            var failed by remember { mutableStateOf(false) }
             LaunchedEffect(revision) {
-                granted=android.os.Build.VERSION.SDK_INT<31 || checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED
-                failed=false
-                info=null
-                val wifi=manager.allNetworks.firstOrNull {
-                    manager.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true
+                ctx.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    while(isActive) {
+                        granted=Build.VERSION.SDK_INT<31 || checkSelfPermission(permission)==0
+                        showName=requestedName && checkSelfPermission(fine)==0
+                        val bt=granted
+                        val ssid=showName
+                        state=withContext(Dispatchers.IO) { runCatching { ctx.portalState(lang,bt,ssid) }.getOrNull() }
+                        failed=state==null
+                        delay(5000)
+                    }
                 }
-                val caps=wifi?.let { manager.getNetworkCapabilities(it) }
-                status=when {
-                    caps==null -> "No Wi-Fi connection|未连接 Wi-Fi|Sin Wi-Fi|Kein WLAN|Wi-Fi yok"
-                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) ->
-                        "Sign-in required. Use Android’s Wi-Fi notification.|需要认证，请通过系统 Wi-Fi 通知登录。|Usa el aviso de Wi-Fi para acceder.|Über die WLAN-Meldung anmelden.|Wi-Fi bildiriminden giriş yapın."
-                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ->
-                        "Internet validated|系统已验证联网|Internet validado|Internet bestätigt|İnternet doğrulandı"
-                    else -> "Internet unverified. Expected on an offline test hotspot.|系统尚未验证联网。离线测试热点下属正常现象。|Sin validar. Normal en una red local.|Im lokalen Testnetz ohne Internet normal.|Yerel test ağında internet doğrulanmaz."
-                }
-                info=withContext(Dispatchers.IO) { runCatching { ctx.deviceInfo(wifi) }.getOrNull() }
-                failed=info==null
             }
             MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(primary=Color(0xffbc1424))) {
                 ExitHeader(ctx) { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
                         verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text("SmartFrameLab · "+portalTitle.localized(lang),style=MaterialTheme.typography.headlineSmall)
-                        Text(status.localized(lang))
+                        state?.let { Text(it.summary) }
                         Text("Local diagnostics only. No sign-in or password required.|仅在本机检查，无需登录或输入密码。|Diagnóstico local, sin contraseña.|Lokale Diagnose ohne Passwort.|Yerel tanı, parola gerekmez.".localized(lang))
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Button({revision++}) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
                             OutlinedButton({finish()}) { Text("Close|关闭|Cerrar|Schließen|Kapat".localized(lang)) }
                         }
                         PortalResources(lang,revision)
+                        PortalControls(state,lang,granted)
                         if(!granted && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_BLUETOOTH)) {
-                            Text("Nearby devices permission lets this page read Bluetooth status.|附近设备权限仅用于读取本机蓝牙开关状态。|Permite leer el estado de Bluetooth.|Berechtigung für den Bluetooth-Status.|Bluetooth durumunu okumak için izin gerekir.".localized(lang))
+                            Text("Nearby devices permission lets this page read Bluetooth status.|允许读取蓝牙状态后，可请求系统开启蓝牙。|Permite leer el estado de Bluetooth.|Berechtigung für den Bluetooth-Status.|Bluetooth durumunu okumak için izin gerekir.".localized(lang))
                             OutlinedButton({ask.launch(permission)}) { Text("Check Bluetooth|检查蓝牙|Ver Bluetooth|Bluetooth prüfen|Bluetooth kontrolü".localized(lang)) }
                         }
                         if(failed) Text(res.getString(R.string.unknown))
-                        info?.let { DeviceInfoPanel(res,it) }
+                        if(state?.device?.transport=="W") {
+                            TextButton({
+                                denied=false
+                                if(showName || checkSelfPermission(fine)==0) {
+                                    requestedName=!showName
+                                    if(!requestedName) state=null
+                                    revision++
+                                } else locate.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION,fine))
+                            }) {
+                                Text((if(showName) "Hide SSID|隐藏网络名称|Ocultar SSID|SSID ausblenden|SSID gizle"
+                                    else "Show SSID (precise location)|显示 Wi-Fi 名称（需精确定位权限）|Mostrar SSID (ubicación precisa)|SSID anzeigen (genauer Standort)|SSID göster (hassas konum)").localized(lang))
+                            }
+                            if(denied) Text("SSID hidden. Other checks still work.|网络名称已隐藏，其他检查仍可使用。|SSID oculto. Las demás pruebas siguen activas.|SSID verborgen. Andere Prüfungen bleiben aktiv.|SSID gizli. Diğer kontroller çalışır.".localized(lang))
+                        }
+                        state?.let { PortalDetails(it,lang) }
                     }
                     }
                 }

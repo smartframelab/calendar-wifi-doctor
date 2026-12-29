@@ -12,8 +12,8 @@ android {
         applicationId = "com.smartframelab.wifidoctor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.11.7-dev"
+        versionCode = 30
+        versionName = "0.11.8-dev"
     }
     sourceSets["main"].assets.srcDir("../../shared")
     buildFeatures { compose = true; buildConfig = true }
@@ -43,7 +43,7 @@ val verifyAgent by tasks.registering {
     doLast {
         require(offlineDir.listFiles()?.singleOrNull()==apk) { "Expected only DisplayAgent.apk" }
         val hash=MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
-        check(hash=="77b21d288f67ee5d1fde3d0bb3d7bfd22a0a0f4d24b164281f32f91c7fc0caa9") {
+        check(hash=="e5cba0a85855ff80d733a601200d9096ad2f659586091b82211c14ddba6f99a6") {
             "Unexpected Display Agent asset"
         }
     }
