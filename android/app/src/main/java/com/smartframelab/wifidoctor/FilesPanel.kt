@@ -20,7 +20,7 @@ private const val sendTitle="Send file|发送文件|Enviar archivo|Datei senden|
 private const val installTitle="Install APK|安装 APK|Instalar APK|APK installieren|APK yükle"
 private data class Selected(val file:File,val name:String,val pkg:String?=null)
 
-@Composable internal fun FilesPanel(model:String,request:RequestFiles,picking:(Boolean)->Unit) {
+@Composable internal fun FilesPanel(model:String,request:RequestFiles,picking:(Boolean)->Unit,installOnly:Boolean=false) {
     val ctx=LocalContext.current
     val resolver=ctx.contentResolver
     val scope=rememberCoroutineScope()
@@ -30,7 +30,7 @@ private data class Selected(val file:File,val name:String,val pkg:String?=null)
     var downloading by remember { mutableStateOf<SharedItem?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    var mode by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableIntStateOf(if(installOnly) 2 else 0) }
     var tab by remember { mutableIntStateOf(0) }
     var limit by remember { mutableIntStateOf(25) }
     var search by remember { mutableStateOf("") }
@@ -149,7 +149,7 @@ private data class Selected(val file:File,val name:String,val pkg:String?=null)
         })
     }
     val modes=listOf("Browse|浏览|Explorar|Durchsuchen|Göz at",sendTitle,installTitle)
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    if(!installOnly) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         modes.forEachIndexed { i,title ->
             FilterChip(mode==i,{mode=i;status=""},enabled=!busy,label={Text(uiText(title))})
         }

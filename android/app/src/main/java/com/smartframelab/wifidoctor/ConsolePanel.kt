@@ -13,7 +13,7 @@ import kotlinx.coroutines.*
 internal val sections=listOf(
     "Device info|设备信息|Dispositivo|Gerät|Cihaz",
     "Network|网络诊断|Red|Netzwerk|Ağ",
-    "Apps|已装应用|Apps|Apps|Uygulamalar",
+    "Apps|应用管理|Apps|Apps|Uygulamalar",
     "Terminal|终端|Terminal|Terminal|Terminal",filesTitle
 )
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,15 +46,14 @@ internal val sections=listOf(
             facts.filterKeys { it in network }.reportRows(lang).forEach { (k,v)->CopyLine("$k · $v") }
         }
         4 -> FilesPanel(snapshot.facts[Fact.Model] ?: "Android",files,picking)
-        2,3 -> key(index) { QueryPanel(index==2,query) }
+        2 -> AppManager(snapshot.facts[Fact.Model] ?: "Android",files,picking)
+        3 -> QueryPanel(query)
     }
 }
 
-@Composable private fun QueryPanel(apps:Boolean,query:suspend (DisplayQuery)->String) {
-    val choices=if(apps) listOf(DisplayQuery.UserApps,DisplayQuery.SystemApps)
-        else DisplayQuery.entries.takeWhile { it!=DisplayQuery.UserApps }
-    val labels=if(apps) listOf("User apps|用户应用|Instaladas|Nutzer-Apps|Kullanıcı","System apps|系统应用|Sistema|System|Sistem")
-        else listOf("Android",Fact.Screen.labels,Fact.Memory.labels,Fact.Disk.labels,Fact.Power.labels,
+@Composable private fun QueryPanel(query:suspend (DisplayQuery)->String) {
+    val choices=DisplayQuery.entries.takeWhile { it!=DisplayQuery.UserApps }
+    val labels=listOf("Android",Fact.Screen.labels,Fact.Memory.labels,Fact.Disk.labels,Fact.Power.labels,
             "Hardware|硬件|Hardware|Hardware|Donanım","Sensors|传感器|Sensores|Sensoren|Sensörler","Wi-Fi",Fact.Validated.labels,
             "Automatic time|自动设置时间|Hora automática|Automatische Uhrzeit|Otomatik saat",
             "Time|时间|Hora|Uhrzeit|Saat","Uptime|运行时长|Tiempo activo|Laufzeit|Çalışma süresi")
@@ -69,7 +68,7 @@ internal val sections=listOf(
     var refresh by remember { mutableIntStateOf(0) }
     val typed=if(input.isBlank()) TypedCheck(choices[selected]) else typedCheck(input)
     val current=typed?.query
-    if(!apps) {
+    run {
         OutlinedTextField(input,{
             input=it.take(128);result=null;failed=false;refresh=0
         },Modifier.fillMaxWidth(),enabled=!loading,singleLine=true,
@@ -87,14 +86,14 @@ internal val sections=listOf(
             },label={Text(uiText(labels[i]))},enabled=!loading)
         }
     }
-    if(!apps) {
+    run {
         Text(uiText("Read-only commands|只读诊断命令|Comandos de lectura|Nur Lesebefehle|Salt okunur komutlar"))
         if(current!=null) Text("$ "+current.command,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
     }
-    val action=if(apps) "Refresh|刷新|Actualizar|Aktualisieren|Yenile" else "Run command|执行命令|Ejecutar|Ausführen|Çalıştır"
+    val action="Run command|执行命令|Ejecutar|Ausführen|Çalıştır"
     Button({if(input.isNotBlank()) previous=input;refresh++},enabled=!loading && current!=null) { Text(uiText(action)) }
     LaunchedEffect(current,refresh) {
-        if(current==null || (!apps && refresh==0)) return@LaunchedEffect
+        if(current==null || refresh==0) return@LaunchedEffect
         loading=true
         failed=false
         result=null
@@ -111,7 +110,7 @@ internal val sections=listOf(
     if(failed) Text(uiText("Check the connection and authorization, then retry.|请检查连接和授权后重试。|Revisa la conexión y los permisos.|Verbindung und Freigabe prüfen.|Bağlantıyı ve izni kontrol edin."))
     result?.let { raw ->
         if(raw.isBlank()) Text(uiText("No results|没有返回内容|Sin resultados|Keine Ergebnisse|Sonuç yok"))
-        else if(!apps && current!=DisplayQuery.UserApps && current!=DisplayQuery.SystemApps) CopyLine(raw)
+        else if(current!=DisplayQuery.UserApps && current!=DisplayQuery.SystemApps) CopyLine(raw)
         else {
             val rows=raw.lines()
             val matches=rows.filter { it.contains(search.trim(),true) }

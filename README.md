@@ -16,6 +16,12 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.11-dev · Display apps
+
+Open **Tools → Apps** over an authorized USB or wireless connection. Select a user package to export its APK, disable it, enable it again or uninstall it for the current Android user. Uninstalling removes the app’s data. The current launcher, keyboard and diagnostic apps are protected. System apps are read-only. Android or device policy may refuse changes.
+
+**Export APK** saves one APK or a ZIP containing the base and split APKs (512 MiB combined limit). The export excludes app data. **Install APK** accepts a single standalone APK, not a split archive. Check the target display, package and version before confirming.
+
 ### Android 0.11.10-dev · Sharing and device tools
 
 **Report → Share report** previews the current readings before you choose plain text or numbered PNG pages. Connected display readings and phone request timings are included when available. Phone hardware and imported device details are opt-in. Review the model names and technical details before sharing. Network names, IP addresses, pairing codes, files and terminal output stay out of the report.
@@ -438,6 +444,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.11 | Android development | Manage user apps, export APKs and install from the phone. |
 | 0.11.10 | Android development | Text and PNG sharing, connection cards and standalone device tools. |
 | 0.11.9 | Android development | Adaptive display dashboard and quick controls. |
 | 0.11.8 | Android development | Standalone network and system details with Wi-Fi and Bluetooth controls. |
