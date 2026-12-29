@@ -293,6 +293,8 @@ The optional Python 3 check compares a local website build with the model index,
 
 ## Roadmap
 
+[Explore the proposed Android workflow](docs/diagnostic-workflow.md) for the four main screens, phone-only checks, optional display access and reusable diagnostic presets. The versions below track existing work and release gates.
+
 **December 20, 2026 · Android field check** — On a Samsung Galaxy S23 Ultra (SM-S9180), all six requests reached SmartFrameLab over home Wi-Fi. Selecting **This phone hosts the hotspot** skipped the hotspot probe. To check the display itself, send a new photo or calendar event and look for it on the screen.
 
 ### Android 0.5.1 development preview
