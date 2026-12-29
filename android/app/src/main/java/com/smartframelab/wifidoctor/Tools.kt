@@ -19,46 +19,55 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun Tools(d: Doctor) {
-    var sheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    Panel {
-        Text(tr("Calendar and display"),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-        Button({ sheet="Calendar" },Modifier.fillMaxWidth()) { Text(tr("Calendar sync test")) }
-        FilledTonalButton({ sheet="ICS" },Modifier.fillMaxWidth()) { Text(tr("Check an ICS file")) }
-        FilledTonalButton({ sheet="Receipt" },Modifier.fillMaxWidth()) { Text(tr("Import display result")) }
-        ToolRow {
-            TextButton({ sheet="Health" },Modifier.weight(1f)) { Text(tr("Service status")) }
-            TextButton({ sheet="Stability" },Modifier.weight(1f)) { Text(tr("Connection stability")) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(-1) }
+    @Composable fun group(index:Int,title:String,hint:String,actions:List<Pair<String,String>>) {
+        Panel {
+            TextButton({expanded=if(expanded==index) -1 else index},Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text(title,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface)
+                    Text(hint,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if(expanded==index) "−" else "+",style=MaterialTheme.typography.headlineSmall)
+            }
+            if(expanded==index) {
+                actions.forEach { (label,id) ->
+                    TextButton({d.sheet=id},Modifier.fillMaxWidth()) {
+                        Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
+                        Text("›")
+                    }
+                }
+                if(index==0) TextButton({d.go(Page.HOTSPOT)}) { Text(tr("Compare with a hotspot")) }
+                if(index==2) NearbyLink(d)
+            }
         }
     }
-    Button({ sheet = "Display" }, Modifier.fillMaxWidth()) { Text(tr("Read display settings")) }
-    ToolRow {
-        FilledTonalButton({ sheet = "Placement" }, Modifier.weight(1f)) { Text(tr("Compare locations")) }
-        FilledTonalButton({ sheet = "BLE" }, Modifier.weight(1f)) { Text(tr("Bluetooth services")) }
-    }
-    FilledTonalButton({sheet="Wireless"},Modifier.fillMaxWidth()) { Text(uiText(wirelessTitle)) }
-    FilledTonalButton({sheet="USB"},Modifier.fillMaxWidth()) { Text(uiText(usbTitle)) }
+    group(0,uiText("Network checks|网络诊断|Diagnóstico de red|Netzwerkdiagnose|Ağ tanısı"),
+        tr("Connection stability")+" · "+tr("API test"),listOf(
+        tr("Network details") to "Network",tr("Service status") to "Health",tr("API test") to "Service",
+        tr("Connection stability") to "Stability",tr("Nearby Wi-Fi") to "Environment",tr("Compare locations") to "Placement"))
+    group(1,tr("Calendar and display"),tr("Calendar sync test")+" · ICS",listOf(
+        tr("Calendar sync test") to "Calendar",tr("Check an ICS file") to "ICS",tr("Import display result") to "Receipt"))
+    group(2,uiText("Device access|设备连接与维护|Acceso al dispositivo|Gerätezugriff|Cihaz erişimi"),
+        uiText(wirelessTitle)+" · USB · Bluetooth",listOf(
+        uiText(wirelessTitle) to "Wireless",uiText(usbTitle) to "USB",tr("Bluetooth services") to "BLE"))
     SignalPanel(d)
-    FilledTonalButton({ sheet = "Environment" }, Modifier.fillMaxWidth()) { Text(tr("Nearby Wi-Fi")) }
-    ToolRow {
-        Box(Modifier.weight(1f)) { QuickTool(tr("Network details"), R.drawable.tool_network) { sheet = "Network" } }
-        Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"), R.drawable.tool_hotspot) { d.tab = 5 } }
-    }
-    ToolRow {
-        Box(Modifier.weight(1f)) { QuickTool(tr("API test"), R.drawable.tool_api) { sheet = "Service" } }
-        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(uiText(lanTitle), R.drawable.tool_nearby, open) } }
-    }
-    if (sheet == "Calendar") CalendarTrial(d) { sheet="" }
-    else if (sheet == "ICS") IcsReader(d) { sheet="" }
-    else if (sheet == "Receipt") ReceiptReader(d) { sheet="" }
-    else if (sheet == "Health") ServiceHealth(d) { sheet="" }
-    else if (sheet == "Stability") Stability(d) { sheet="" }
-    else if (sheet == "Wireless") WirelessKit(d) { sheet="" }
-    else if (sheet == "USB") UsbKit { sheet="" }
-    else if (sheet == "Display") DisplayReader(d) { sheet = "" }
-    else if (sheet == "BLE") BluetoothCheck { sheet = "" }
-    else if (sheet == "Placement") Placement(d) { sheet = "" }
-    else if (sheet == "Environment") Environment(d) { sheet = "" }
-    else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet = "" }
+}
+
+@Composable internal fun ActiveSheet(d:Doctor) {
+    val sheet=d.sheet
+    WirelessKit(d) { d.sheet="" }
+    if(sheet=="Wireless") return
+    if (sheet == "Calendar") CalendarTrial(d) { d.sheet="" }
+    else if (sheet == "ICS") IcsReader(d) { d.sheet="" }
+    else if (sheet == "Receipt") ReceiptReader(d) { d.sheet="" }
+    else if (sheet == "Health") ServiceHealth(d) { d.sheet="" }
+    else if (sheet == "Stability") Stability(d) { d.sheet="" }
+    else if (sheet == "USB") UsbKit { d.sheet="" }
+    else if (sheet == "Display") DisplayReader(d) { d.sheet = "" }
+    else if (sheet == "BLE") BluetoothCheck { d.sheet = "" }
+    else if (sheet == "Placement") Placement(d) { d.sheet = "" }
+    else if (sheet == "Environment") Environment(d) { d.sheet = "" }
+    else if (sheet.isNotEmpty()) ToolSheet(d, sheet) { d.sheet = "" }
 }
 
 @Composable

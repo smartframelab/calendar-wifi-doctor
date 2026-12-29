@@ -143,7 +143,7 @@ internal fun ReceiptReader(d:Doctor, close:()->Unit) {
                         if(d.diagnosticEpoch==epoch && d.recentReceipts.accept(item)) {
                             d.receipt=item
                             close()
-                            d.tab=3
+                            d.go(Page.REPORT)
                         } else {invalid=true;preview=null}
                     }) { Text(tr("Use this result")) }
                 }

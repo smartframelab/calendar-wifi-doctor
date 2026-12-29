@@ -249,7 +249,7 @@ internal class Nearby(private val context: Context) {
                     Text(d.model?.getString("name") ?: tr("Check your display"),style=MaterialTheme.typography.titleMedium)
                     Text(if(nearby.count>0) tr("A service name alone cannot identify your model. Send a new photo or event and check that it arrives.")
                         else uiText("Quiet devices may not appear. Check the IP on the home screen.|未广播的设备可能不显示。请回首页输入日历 IP。|Prueba la IP en Inicio.|IP auf der Startseite prüfen.|Ana sayfada IP’yi dene."))
-                    TextButton({visible=false;d.tab=5}){Text(tr("Compare with a hotspot"))}
+                    TextButton({visible=false;d.go(Page.HOTSPOT)}){Text(tr("Compare with a hotspot"))}
                     Text(tr("Names stay here until you close this screen. They are excluded from reports."),style=MaterialTheme.typography.bodySmall)
                 }
             }

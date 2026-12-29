@@ -74,13 +74,12 @@ internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) 
     val space = if(d.hosting) null else context.space(d.activeWifi())
     val lang = reportLanguage()
     var busy by remember { mutableStateOf(false) }
-    var confirmed by remember { mutableStateOf(false) }
+    var confirmed by remember { mutableStateOf(initialIp==null && d.evidence!=null && d.evidence?.space==space) }
     var message by remember { mutableStateOf("") }
     var sample by remember { mutableStateOf(false) }
     var capture by rememberSaveable { mutableStateOf<String?>(null) }
     val dir = File(context.cacheDir, "ocr")
     fun read(uri: Uri?, file: File? = null) {
-        d.evidence=null
         sample = uri == null
         confirmed = false
         fields = DisplayFields()
@@ -144,7 +143,6 @@ internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) 
             fields.values().forEachIndexed { i, value ->
                 OutlinedTextField(value, { input ->
                     if (input.length <= 15 && input.all { it in '0'..'9' || it == '.' }) {
-                        d.evidence=null
                         fields = when (i) {
                             0 -> fields.copy(ip = input)
                             1 -> fields.copy(gateway = input)
@@ -156,18 +154,13 @@ internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) 
                 }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                     label = { Text(listOf("IPv4", tr("Gateway"), "DNS")[i]) })
             }
+            val mismatch=d.wirelessTarget.isNotEmpty() && fields.ip.isNotEmpty() && fields.ip!=d.wirelessTarget
+            if(mismatch) Text(uiText(newTarget)+" · "+tr("Devices"))
             if (confirmed) {
                 if(!fields.advice().startsWith("An address")) Text(tr(fields.advice()), style = MaterialTheme.typography.titleMedium)
                 d.evidence?.takeIf { it.fields==fields && it.space==space }?.let { item ->
                     item.observations(lang).forEach { Text(it) }
-                    Text(uiText("Send a new event or photo from another network. Did it arrive on this display?|从另一个网络发送新日程或照片，日历收到了吗？|Envía un evento o foto desde otra red. ¿Llegó?|Neues Foto oder Termin aus anderem Netz angekommen?|Başka ağdan yeni fotoğraf veya etkinlik geldi mi?"))
-                    Row {
-                        listOf(true,false).forEach { arrived ->
-                            TextButton({ d.evidence=item.copy(delivered=arrived) },enabled=!busy) {
-                                Text(if(arrived) uiText("Received|已收到|Recibido|Erhalten|Alındı") else uiText("Still waiting|还没收到|En espera|Noch offen|Bekliyorum"))
-                            }
-                        }
-                    }
+                    DeliveryActions(d,!busy)
                     if(space?.local(fields.ip)==true && !d.hosting) {
                         Button({
                             busy=true
@@ -188,9 +181,13 @@ internal fun DisplayReader(d:Doctor, initialIp:String?=null, close: () -> Unit) 
                 }
                 d.compatibility().takeIf { it.isNotBlank() }?.let { Text(it) }
             }
-            Button({ confirmed = true; if(!sample) d.evidence=ScreenEvidence(fields,space) }, Modifier.fillMaxWidth(), enabled = !busy && fields.valid() && !confirmed) {
+            if(!confirmed) Button({ confirmed = true; if(!sample) {
+                if(d.evidence?.fields?.ip?.let { it.isNotEmpty() && it!=fields.ip }==true) d.resetDiagnosis()
+                d.evidence=ScreenEvidence(fields,space)
+            } }, Modifier.fillMaxWidth(), enabled = !mismatch && !busy && fields.valid() && !confirmed) {
                 Text(tr("Confirm and check"))
             }
+            if(confirmed && !sample) Button({close();d.go(Page.CHECK)},Modifier.fillMaxWidth(),enabled=!busy) { Text(uiText(continueCheck)) }
             TextButton(close, Modifier.fillMaxWidth()) { Text(tr("Done")) }
         }
     }

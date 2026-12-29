@@ -19,7 +19,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun WirelessKit(d:Doctor,close:()->Unit) {
-    key(d.activeWifi(),d.hosting,LocalContext.current.space(d.activeWifi())) {
+    key(d.activeWifi(),d.hosting,LocalContext.current.space(d.activeWifi()),d.wirelessEpoch) {
         WirelessPanel(d,close)
     }
 }
@@ -32,6 +32,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     val network=d.activeWifi()
     val space=if(d.hosting) null else ctx.space(network)
     var ip by remember { mutableStateOf("") }
+    val visible=d.sheet=="Wireless"
     var port by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var pairPort by remember { mutableStateOf<Int?>(null) }
@@ -43,11 +44,14 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     var done by remember { mutableStateOf(false) }
 
     DisposableEffect(owner,network,space) {
-        val stop=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) close() }
+        val stop=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP && (d.paired || d.sheet=="Wireless")) d.disconnect() }
         owner?.lifecycle?.addObserver(stop)
         onDispose {
             owner?.lifecycle?.removeObserver(stop)
             session?.let { old -> Thread { runCatching { old.close() } }.start() }
+            d.wirelessTarget=""
+            d.paired=false
+            d.linked=null
             session=null
             code=""
             port=""
@@ -58,12 +62,27 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
         }
     }
 
+    LaunchedEffect(visible,session,busy) {
+        if(!visible && !busy) {
+            code=""
+            confirm=false
+            if(session!=null) {
+                kotlinx.coroutines.delay(300000)
+                d.disconnect()
+            }
+        }
+    }
+    if(!visible) return
+    LaunchedEffect(Unit) {
+        if(!d.paired) ip=d.evidence?.fields?.ip.orEmpty()
+    }
     val pairError=uiText("Pairing failed. Open a fresh code and check the pairing port.|配对失败，请重新获取配对码并核对配对端口。|Solicita otro código y revisa el puerto.|Neuen Code anfordern und Kopplungsport prüfen.|Yeni kod alın ve eşleme bağlantı noktasını kontrol edin.")
     val linkError=uiText("Check the connection port and retry.|连接失败，请核对无线调试主页的端口后重试。|Revisa el puerto y reintenta.|Port prüfen und erneut versuchen.|Bağlantı noktasını kontrol edip tekrar deneyin.")
     val readError=uiText("Connected. Could not read display details. Retry the check.|已连接，但读取设备信息失败。请重试检查。|Conectado. Reintenta la lectura.|Verbunden. Gerätedaten erneut abrufen.|Bağlandı. Cihaz bilgilerini yeniden okuyun.")
     val installError=uiText("Check the Agent version on the display before retrying.|安装结果未确认，请先在日历上查看 Agent 版本。|Comprueba la versión en la pantalla antes de repetir.|Vor erneutem Versuch Version am Display prüfen.|Tekrar denemeden önce sürümü kontrol edin.")
     val paired=pairPort!=null
-    val valid=wirelessEndpoint(space,ip,port,pairPort)
+    val mismatch=d.evidence?.fields?.ip?.let { it.isNotEmpty() && it!=ip }==true
+    val valid=!mismatch && wirelessEndpoint(space,ip,port,pairPort)
     val ready=valid && (paired || code.length==6)
     fun runStep(install:Boolean=false) {
         if(busy || !ready) return
@@ -100,6 +119,9 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 }
                 check(network==d.activeWifi() && space==ctx.space(network) && !d.hosting)
                 session=client
+                d.wirelessTarget=target
+                d.paired=true
+                d.linked=result
                 if(!paired) {
                     pairPort=number
                     port=""
@@ -116,6 +138,9 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                     paired -> linkError
                     else -> pairError
                 }
+                d.linked=null
+                if(!retry) d.wirelessTarget=""
+                d.paired=retry
                 if(!retry) {
                     session=null
                     pairPort=null
@@ -147,7 +172,8 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 if(!paired) OutlinedTextField(code,{ code=it.filter { c->c in '0'..'9' }.take(6) },Modifier.fillMaxWidth(),enabled=!busy,singleLine=true,
                     label={Text(uiText("Six-digit code|六位配对码|Código de seis cifras|Sechsstelliger Code|Altı haneli kod"))},
                     visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
-                if(ip.isNotBlank() && port.isNotBlank() && !valid) Text(uiText("Check the local IP and port. The two ports differ.|请核对同网段 IP 和端口。连接与配对端口不同。|Revisa la IP local y los dos puertos distintos.|Lokale IP und die beiden unterschiedlichen Ports prüfen.|Yerel IP ve iki farklı bağlantı noktasını kontrol edin."))
+                if(mismatch) Text(uiText(newTarget)+" · "+tr("Devices"))
+                else if(ip.isNotBlank() && port.isNotBlank() && !valid) Text(uiText("Check the local IP and port. The two ports differ.|请核对同网段 IP 和端口。连接与配对端口不同。|Revisa la IP local y los dos puertos distintos.|Lokale IP und die beiden unterschiedlichen Ports prüfen.|Yerel IP ve iki farklı bağlantı noktasını kontrol edin."))
                 if(failure.isNotEmpty()) Text(failure,color=MaterialTheme.colorScheme.error)
                 Button({runStep()},Modifier.fillMaxWidth(),enabled=ready&&!busy) {
                     Text(if(paired) uiText("Connect and check|连接并检查|Conectar y comprobar|Verbinden und prüfen|Bağlan ve kontrol et") else uiText("Pair|配对|Vincular|Koppeln|Eşleştir"))
@@ -161,7 +187,8 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 if(done) Text("✓ Display Agent ${result.version}")
             }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            TextButton(close) { Text(end) }
+            if(paired) Button(close,Modifier.fillMaxWidth(),enabled=!busy) { Text(tr("Done")) }
+            TextButton({d.disconnect()}) { Text(if(paired || busy) end else tr("Done")) }
         }
     }
 }

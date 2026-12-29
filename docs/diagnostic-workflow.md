@@ -1,6 +1,6 @@
 # One display, one diagnosis
 
-Proposed Android navigation after 0.10.3-dev. The four destinations below describe the next design. Existing builds still use five tabs. Keep the existing phone-only path available on iOS.
+Android 0.11.0-dev introduces the four destinations below. Earlier Android builds use five tabs. The full case history, synchronized checks and custom presets remain planned. Keep the existing phone-only path available on iOS.
 
 ## What to change first
 

@@ -16,6 +16,16 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.0-dev · Follow one display
+
+**Check** starts with an event, photo or first activation. Choose a model if you know it. Otherwise enter the display address, read a photo or look for local services. A reply from an address does not tell you whether the calendar received a change. Check the screen before recording delivery.
+
+- **Devices** offers connection options above the searchable catalog. Selecting a model takes you back. Use **Start with another display** to separate two units of the same model.
+- **Tools** groups network checks, calendar tests and device access. Use the gear in the upper right for language, appearance, history and About.
+- **Report** collects observations. Choose **Continue diagnosis** to return to Check. Record home and hotspot outcomes in the comparison before changing networks. Live address checks expire when the network changes.
+
+For wireless debugging, tap **Done** after pairing to keep the session available across foreground tabs. Tap **Disconnect** to end it. Leaving the app, changing networks or leaving the connection sheet closed for five minutes ends the session. Only use this on a trusted network. The phone build includes Display Agent 0.10.2-dev when packaged with the matching signed offline asset.
+
 ### Android 0.10.2-dev · Find a display and check delivery
 
 Start with **Devices → LAN services**. Tap a service to look up its IPv4 address, then tap a local address to review it. Check it against the display or your router’s connected-device list. You can also enter the address or read a photo of the Wi-Fi page. No debugging access or Agent is needed for these checks.
@@ -28,10 +38,10 @@ If Display Agent is already installed, **System settings** on the display opens 
 
 For your own Android 11+ calendar with **Wireless debugging** in Developer options. The phone and display need the same trusted Wi-Fi. No USB cable, Shizuku or preinstalled Agent is required. Debugging grants broad device access. Skip it on shared or managed displays.
 
-1. On the display open **Wireless debugging → Pair device with pairing code**. On the phone open **Tools → Wireless debugging**. Enter the private IPv4 address, pairing port and six digits there. Keep the code private.
+1. On the display open **Wireless debugging → Pair device with pairing code**. On the phone open **Devices → Wireless debugging**. Enter the private IPv4 address, pairing port and six digits there. Keep the code private.
 2. Return to the main **Wireless debugging** screen on the display. Enter its **connection port** on the phone. This second port differs from the pairing port. Verify the model and Android release before continuing.
 3. The phone checks the Display Agent version code. If a newer verified bundle is available or the app is absent, confirm installation separately. A missing install button can also mean the build has no offline APK. Check the app on the display if the connection drops.
-4. Disconnect, forget the phone on the display and disable wireless debugging. Closing the sheet discards the session key. Pair again for another session.
+4. Disconnect, forget the phone on the display and disable wireless debugging. In 0.10.x closing the sheet discards the session key. Pair again for another session.
 
 The phone accepts a single private address on its Wi-Fi subnet and excludes port 5555. A VPN or guest network may prevent the connection. If the display lacks the system pairing option, use the phone-only checks below. End-to-end pairing and installation still need confirmation on supported hardware.
 
@@ -43,12 +53,12 @@ For library licenses and source links see [Notices](shared/Notices.txt). To repl
 
 **Report** separates phone readings, confirmed display settings and interpretation. Pick the exact model in Devices for band guidance. For example, a 5 GHz phone can share a router with a 2.4 GHz display. Confirm the router offers a compatible network before changing settings.
 
-**Tools → USB & offline setup** is optional. USB host support alone cannot tell you whether a cable carries data. Keep the display on its normal power supply. Use its data port with the phone acting as USB host.
+**Devices → USB & offline setup** is optional. USB host support alone cannot tell you whether a cable carries data. Keep the display on its normal power supply. Use its data port with the phone acting as USB host.
 
 1. If the manufacturer supports USB debugging, enable it on a display you control. Allow the phone to access the USB device. Check the product and interface list.
 2. Builds with a verified offline APK offer **Install or update Display Agent** for an ADB interface. Confirm on the phone and accept the one-time debugging prompt on the display. A new host key is generated for each attempt. Turn off debugging when finished. Direct installation is experimental and still needs a physical phone-to-display trial.
 3. Alternatively save the signed APK to removable storage, open it on the display and confirm the system installer. Manage removal from Android Settings on the display.
-4. In Display Agent choose **Save result file** while the result is fresh. On Android use **Tools → Import display result → Import result file** and review the preview. Transfer the text file on your own storage and delete it afterwards. The ten-minute acceptance window does not erase the file. The file may contain hardware details if you enabled them.
+4. In Display Agent choose **Save result file** while the result is fresh. On Android use **Tools → Calendar and display → Import display result → Import result file** and review the preview. Transfer the text file on your own storage and delete it afterwards. The ten-minute acceptance window does not erase the file. The file may contain hardware details if you enabled them.
 
 ### Android 0.9.9-dev · Five-site check
 
@@ -171,7 +181,7 @@ Only the first 64 distinct service IDs appear. No pairing, device connection, ba
 
 ## LAN services
 
-On Android 0.10.2-dev, **Tools → LAN services** listens for HTTP, HTTPS, device information, Android TV and Cast announcements through DNS-SD. A standard SSDP request can also find UPnP root devices. Duplicate SSDP replies from one address collapse into one entry. The count is services, not unique displays. The app does not open announced links. Use the manual IP check if the display stays silent. Names and addresses remain local.
+On Android 0.10.2-dev, **Devices → LAN services** listens for HTTP, HTTPS, device information, Android TV and Cast announcements through DNS-SD. A standard SSDP request can also find UPnP root devices. Duplicate SSDP replies from one address collapse into one entry. The count is services, not unique displays. The app does not open announced links. Use the manual IP check if the display stays silent. Names and addresses remain local.
 
 ### iOS and older Android builds
 
@@ -366,7 +376,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
-| 0.11.0 | Partial | Compare the phone and screen bands and read separate results. Synchronized measurements remain open. |
+| 0.11.0 | Android development | Four main destinations, guided checks, grouped tools and foreground wireless sessions. Synchronized measurements remain open. |
 | Field validation | Open | [Run a multi-brand calendar and network test](docs/field-validation.md) before recommending these builds. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 

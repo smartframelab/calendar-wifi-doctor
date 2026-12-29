@@ -97,7 +97,9 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     fun chooseTask(next:Int) {
         if(task==next) return
         task=next
+        val retained=evidence?.copy(delivered=null)
         clearComparison()
+        evidence=retained
     }
     var index by mutableIntStateOf(-1)
     var router by mutableIntStateOf(0)
@@ -109,17 +111,32 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     private val snapshots = mutableStateMapOf<Int,String>()
     var hosting by mutableStateOf(prefs.getBoolean("hosting",false))
         private set
+    internal var previousDelivery by mutableStateOf<Boolean?>(null)
+        private set
+    private fun archiveAddress() {
+        evidence?.delivered?.let { previousDelivery=it }
+        evidence=null
+    }
+    internal fun recordDelivery(arrived:Boolean) {
+        previousDelivery=null
+        evidence=evidence?.copy(delivered=arrived)
+    }
     fun changeHost(value:Boolean) {
         if (running || value == hosting) return
+        disconnect()
         hosting = value
         prefs.edit().putBoolean("hosting",value).apply()
-        clearComparison()
+        stop()
+        cancelService()
+        archiveAddress()
+        nearby.clear()
     }
     fun stepResult(i:Int) = snapshots[i]
     fun clearComparison() {
         if (testingStep >= 0) stop()
         answers=listOf(0,0,0)
         snapshots.clear()
+        previousDelivery=null
         evidence=null
         receipt=null
         serviceSummary=null
@@ -129,6 +146,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         stop()
         cancelService()
         clearComparison()
+        disconnect()
+        nearby.clear()
         diagnosticEpoch++
         spots.clear()
         icsSummary=null
@@ -136,6 +155,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         calendarTrial=CalendarSession()
     }
     val advice get() = when {
+        answers.all { it==0 } && evidence?.delivered==true -> "You confirmed delivery. Repeat after a change.|已确认本次送达。调整设置后可重复此检查。|Entrega confirmada. Repite tras un cambio.|Empfang bestätigt. Nach Änderungen erneut prüfen.|Teslimat doğrulandı. Değişiklikten sonra tekrarlayın.".localized(Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language)
+        answers.all { it==0 } && evidence?.delivered==false -> tr("Compare with a hotspot")
         activated -> tr("Activation succeeded. Keep the display paired. Choose an event or photo to test delivery.")
         task==2 && answers.take(2).all { it!=0 } -> tr("Check the setup code, account and service status before trying again.")
         task==2 -> tr("Try setup once per network. Stop as soon as the display activates.")
@@ -145,7 +166,29 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal fun findings(includeReceipt:Boolean=true) = listOfNotNull(
         calendarTrial.report(), icsSummary, if(includeReceipt) receipt?.description() else null, stabilitySummary, serviceSummary, placementSummary(spots)
     )
-    var tab by mutableIntStateOf(0)
+    private var stack by mutableStateOf(listOf(Page.CHECK))
+    internal val page get()=stack.last()
+    internal val selected get()=stack.last { it.ordinal<4 }.ordinal
+    internal var sheet by mutableStateOf("")
+    internal var wirelessTarget by mutableStateOf("")
+    internal var paired by mutableStateOf(false)
+    internal var linked by mutableStateOf<WirelessInfo?>(null)
+    internal var wirelessEpoch by mutableIntStateOf(0)
+    internal fun disconnect() {
+        if(sheet=="Wireless") sheet=""
+        wirelessTarget=""
+        wirelessEpoch++
+        paired=false
+        linked=null
+    }
+    internal fun go(target:Page) {
+        sheet=""
+        stack=stack.visit(target)
+    }
+    internal fun back() {
+        sheet=""
+        if(stack.size>1) stack=stack.dropLast(1)
+    }
     var filter by mutableStateOf("")
     internal var evidence by mutableStateOf<ScreenEvidence?>(null)
     internal val nearby = Nearby(app)
@@ -184,6 +227,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
             add("Display settings confirmed|已核对日历设置|Datos confirmados|Displaydaten bestätigt|Ekran doğrulandı".localized(lang))
             addAll(item.observations(lang))
         }
+        previousDelivery?.let { add(previousLabel(it).localized(lang)) }
         addAll(findings())
         add("Interpretation|分析建议|Interpretación|Einschätzung|Yorum".localized(lang)+" · "+compatibility())
         add(taskLabel)
@@ -251,7 +295,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
-            evidence=null
+            if(paired || sheet=="Wireless") disconnect()
+            archiveAddress()
             serviceSummary = null
             stabilitySummary = null
             stop()
@@ -362,11 +407,14 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
             bars.isAppearanceLightNavigationBars = !dark
         }
     }
-    val names = listOf(tr("Check"),tr("Devices"),tr("Tools"),tr("Report"),tr("Settings"))
+    val names = listOf(tr("Check"),tr("Devices"),tr("Tools"),tr("Report"))
     val icons = listOf(Icons.Default.Home,Icons.Default.Search,Icons.Default.Build,Icons.Default.List,Icons.Default.Settings)
     MaterialTheme(colorScheme=colors) {
+        val saved=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        androidx.activity.compose.BackHandler(d.page!=Page.CHECK && d.sheet.isEmpty()) { d.back() }
+        ActiveSheet(d)
         Scaffold(bottomBar={
-            val selectedTab = if (d.tab == 5) 2 else d.tab
+            val selectedTab=d.selected
             val measure = androidx.compose.ui.text.rememberTextMeasurer()
             val style = MaterialTheme.typography.labelSmall
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -377,42 +425,61 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                 LazyRow(Modifier.background(colors.surface).navigationBarsPadding().fillMaxWidth(),
                     state = state, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     itemsIndexed(names) { i, name ->
-                        FilterChip(selected = selectedTab == i, onClick = { d.tab = i },
+                        FilterChip(selected = selectedTab == i, onClick = { d.go(Page.entries[i]) },
                             label = { Text(name) }, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp))
                     }
                 }
             } else NavigationBar(containerColor=colors.surface) {
                 names.forEachIndexed { i,name ->
-                    NavigationBarItem(d.tab==i || (i==2 && d.tab==5),{ d.tab=i },{ Icon(icons[i],null) },label={ Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall) },
+                    NavigationBarItem(selectedTab==i,{ d.go(Page.entries[i]) },{ Icon(icons[i],null) },label={ Text(name,maxLines=1,softWrap=false,style=MaterialTheme.typography.labelSmall) },
                         colors=NavigationBarItemDefaults.colors(selectedIconColor=colors.primary,selectedTextColor=colors.primary,indicatorColor=colors.primary.copy(alpha=.09f)))
                 }
             }
             }
         }) { insets ->
-            key(d.tab) {
+            saved.SaveableStateProvider(d.page.name) {
                 val scroll = rememberScrollState()
-                Column(Modifier.padding(insets).fillMaxSize().then(if(d.tab==1) Modifier else Modifier.verticalScroll(scroll)).imePadding()
+                Column(Modifier.padding(insets).fillMaxSize().then(if(d.page==Page.DEVICES) Modifier else Modifier.verticalScroll(scroll)).imePadding()
                     .padding(horizontal=16.dp,vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    if (d.tab == 0) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                        LabSignature()
-                        IconButton({d.tab=4}) { Icon(Icons.Default.Settings,tr("Open settings")) }
-                    } else Row(verticalAlignment=Alignment.CenterVertically) {
-                        if (d.tab == 5) {
-                            androidx.activity.compose.BackHandler { d.tab = 2 }
-                            IconButton({d.tab=2}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,tr("Back to tools")) }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        if(d.page==Page.CHECK) {
+                            LabSignature()
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            if(d.page==Page.SETTINGS || d.page==Page.HOTSPOT)
+                                IconButton({d.back()}) { Icon(Icons.AutoMirrored.Filled.ArrowBack,uiText("Back|返回|Atrás|Zurück|Geri")) }
+                            Text(when(d.page) {
+                                Page.SETTINGS -> tr("Settings")
+                                Page.HOTSPOT -> if(d.task==2) tr("First activation") else tr("Compare with a hotspot")
+                                else -> names[d.selected]
+                            },Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
                         }
-                        Text(if(d.tab==5) tr("Hotspot") else names[d.tab],Modifier.weight(1f),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
-                        if(d.tab==4) ThemeMenu(d)
+                        if(d.page==Page.SETTINGS) ThemeMenu(d)
+                        else IconButton({d.go(Page.SETTINGS)}) { Icon(Icons.Default.Settings,tr("Open settings")) }
                     }
-                    when(d.tab) {
-                        0 -> Check(d)
-                        1 -> Devices(d)
-                        2 -> Tools(d)
-                        5 -> Hotspot(d)
-                        3 -> {
+                    if(d.paired) Row(verticalAlignment=Alignment.CenterVertically) {
+                        TextButton({d.sheet="Wireless"},Modifier.weight(1f)) {
+                            Text(d.linked?.let { it.model+" · Android "+it.android } ?: uiText("Paired · Connect|已配对 · 继续连接|Vinculado · Conectar|Gekoppelt · Verbinden|Eşlendi · Bağlan"))
+                        }
+                        TextButton({d.disconnect()}) { Text(uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")) }
+                    }
+                    if(d.page in listOf(Page.CHECK,Page.TOOLS,Page.REPORT)) CurrentDisplay(d)
+                    when(d.page) {
+                        Page.CHECK -> Check(d)
+                        Page.DEVICES -> Devices(d)
+                        Page.TOOLS -> Tools(d)
+                        Page.HOTSPOT -> Hotspot(d)
+                        Page.REPORT -> {
+
+                            d.linked?.let { device -> Panel {
+                                Heading(device.model+" · Android "+device.android)
+                                Text("Display Agent · "+(device.installed?.let { "#$it" } ?: "—"))
+                            } }
                             Panel {
-                                Heading(d.model?.getString("name") ?: tr("Display delivery"))
+                                Heading(d.taskLabel)
+                                d.previousDelivery?.let { Text(uiText(previousLabel(it))) }
                                 Text(d.advice)
+                                TextButton({ d.go(Page.CHECK) }) { Text(uiText(continueCheck)) }
                                 if(d.hosting) Text(tr("Hotspot on this phone · probe skipped"),color=colors.primary)
                             }
                             d.receipt?.let { sample ->
@@ -444,11 +511,11 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 if (d.save) Text(tr("Save two new checks to compare them. Older summaries are read-only."))
                                 else {
                                     Text(tr("Enable history in Settings to compare up to five phone checks."))
-                                    TextButton({ d.tab = 4 }) { Text(tr("Settings")) }
+                                    TextButton({ d.go(Page.SETTINGS) }) { Text(tr("Settings")) }
                                 }
                             }
                         }
-                        4 -> Settings(d)
+                        Page.SETTINGS -> Settings(d)
                     }
                 }
             }
@@ -535,17 +602,9 @@ private fun openLink(context: Context, url: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun Check(d:Doctor) {
     val accent=MaterialTheme.colorScheme.primary
-    var sheet by remember { mutableStateOf("") }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-        maxItemsInEachRow = if (largeType()) 1 else 2) {
-        Text("Wi-Fi Doctor",Modifier.align(Alignment.CenterVertically).semantics { heading() },
-            style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-        TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
-    }
-    Button({sheet="Display"},Modifier.fillMaxWidth()) {
-        Text(uiText("Check display · IP or photo|检查日历 · 输入 IP 或拍照|Pantalla · IP o foto|Display · IP oder Foto|Ekran · IP veya fotoğraf"))
-    }
-    if(!d.hosting) Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
+    JourneyPanel(d)
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if(!d.hosting) Surface(onClick={d.sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
             Column(Modifier.weight(1f)) {
@@ -563,10 +622,8 @@ private fun openLink(context: Context, url: String) {
         Switch(d.hosting,{d.changeHost(it)},enabled=!d.running)
     }
     key(d.hosting,d.routeGeneration) { PathPanel(reportLanguage(),d.hosting) }
-    if(d.hosting) {
-        Button({d.tab=5},Modifier.fillMaxWidth()) {Text(tr("Record hotspot delivery"))}
-    }
-    if (!d.hosting) Panel {
+    if(!d.hosting) TextButton({expanded=!expanded}) { Text((if(expanded) "−  " else "+  ")+tr("Run Wi-Fi check")) }
+    if (!d.hosting && (expanded || d.running)) Panel {
         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
             val fraction = d.samples.size.toFloat() / ProbeResult.count
             if (largeType()) {
@@ -598,28 +655,15 @@ private fun openLink(context: Context, url: String) {
             }) }
             if(d.running || d.samples.isNotEmpty()) CopyLine(d.summary)
             if(d.samples.isNotEmpty()) ResponseChart(d.samples)
-            if(!d.running && d.attempts.isNotEmpty()) TextButton({sheet="Requests"}) {Text(tr("Request details  ›"))}
+            if(!d.running && d.attempts.isNotEmpty()) TextButton({d.sheet="Requests"}) {Text(tr("Request details  ›"))}
         }
         Button({ if(d.running) d.stop() else d.start() },Modifier.fillMaxWidth().heightIn(min=54.dp),enabled=d.connected && !d.portal && !d.checkingService) {
             Text(if(d.running) tr("Stop") else if(d.samples.isEmpty()) tr("Run Wi-Fi check") else tr("Check again"))
         }
         Text(d.guidance,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text(tr("Open network details")) }
+        if(!d.connected || d.portal) TextButton({d.sheet="Network"}) { Text(tr("Open network details")) }
     }
-    ToolRow {
-        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(uiText(lanTitle),R.drawable.tool_nearby,open) } }
-        Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"),R.drawable.tool_hotspot){d.tab=5} }
-    }
-    ToolRow {
-        Box(Modifier.weight(1f)) { QuickTool(tr("API test"),R.drawable.tool_api){sheet="Service"} }
-        Box(Modifier.weight(1f)) { QuickTool(tr("Network details"),R.drawable.tool_network){sheet="Network"} }
-    }
-    if(!d.hosting && d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp)) { Heading(tr("Last check  ›")); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
-    }
-    if(sheet=="Display") DisplayReader(d) {sheet=""}
-    else if(sheet=="Calendar") CalendarTrial(d) {sheet=""}
-    else if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -719,6 +763,17 @@ internal fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable private fun Devices(d:Doctor) {
+    var pending by remember { mutableIntStateOf(-1) }
+    fun select(i:Int) {
+        if(d.index>=0 && d.index!=i) d.resetDiagnosis()
+        d.index=i
+        d.query=""
+        d.back()
+    }
+    if(pending>=0) AlertDialog(onDismissRequest={pending=-1},title={Text(uiText(newTarget))},
+        text={Text(d.devices.getJSONObject(pending).getString("name"))},
+        confirmButton={TextButton({select(pending)}) { Text(uiText(newTarget)) }},
+        dismissButton={TextButton({pending=-1}) { Text(uiText("Cancel|取消|Cancelar|Abbrechen|İptal")) }})
     val tokens=d.query.lowercase().split(Regex("[^a-z0-9]+"))
     val matches = (0 until d.devices.length()).filter { index ->
         val device=d.devices.getJSONObject(index)
@@ -741,6 +796,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
         LazyColumn(Modifier.weight(1f),state=state,verticalArrangement=Arrangement.spacedBy(8.dp)) {
             item {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    DeviceActions(d)
                     TextField(d.query,{ d.query=it },Modifier.fillMaxWidth(),singleLine=true,placeholder={ Text(tr("Brand or model")) },
                     shape=CircleShape,colors=TextFieldDefaults.colors(focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,
                     focusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f),unfocusedContainerColor=MaterialTheme.colorScheme.onSurface.copy(alpha=.06f)))
@@ -748,7 +804,6 @@ internal fun JSONObject.bands() = when(getString("band")) {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         options.forEach { (key,label)-> FilterChip(shape=CircleShape,border=null,colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.surface,selectedContainerColor=MaterialTheme.colorScheme.primary,selectedLabelColor=MaterialTheme.colorScheme.onPrimary),selected=d.filter==key,onClick={d.filter=key},label={Text(label)}) }
                     }
-                    if(d.connected) NearbyLink(d)
                     Text(tr("Models") + " · " + matches.size + "/" + d.devices.length() + " · "+d.data.getString("checked"),style=MaterialTheme.typography.bodySmall)
                     if(matches.isEmpty()) TextButton({d.filter="";d.query=""}){Text(tr("Clear filters"))}
                 }
@@ -758,10 +813,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
                 items(rows,key={ it }) { i ->
                     val device = d.devices.getJSONObject(i)
                     ListItem({ Heading(device.getString("name")) },Modifier.clip(RoundedCornerShape(24.dp)).clickable {
-                        if(d.index!=i) d.resetDiagnosis()
-                        d.index=i
-                        d.query=""
-                        d.tab=5
+                        if(d.index>=0 && d.index!=i) pending=i else select(i)
                     },supportingContent={ Text(device.bands()) }, trailingContent={ if(d.index==i) Icon(Icons.Default.Check,null) })
                 }
             }
@@ -793,35 +845,22 @@ internal fun JSONObject.bands() = when(getString("band")) {
 
 @Composable private fun Hotspot(d:Doctor) {
     Panel {
+        Heading(tr("Compare the same task"))
+        Choice(listOf(tr("Calendar event"),tr("New photo"),tr("First activation")),d.task,d::chooseTask)
+        Text(uiText("Changing tasks clears the comparison. Switching to hotspot mode keeps it.|切换任务会清空对照记录，切换热点模式会保留记录。|Cambiar de tarea borra los resultados. Cambiar a punto de acceso los conserva.|Aufgabenwechsel löscht den Vergleich. Hotspot-Wechsel behält ihn bei.|Görev değişince sonuçlar silinir. Erişim noktası modunda korunur."), style=MaterialTheme.typography.bodySmall)
+        Text(when(d.task) {
+            0 -> tr("Use a fresh event in the same calendar at each step.")
+            1 -> tr("Use a different photo from the same sender at each step.")
+            else -> d.advice
+        })
+    }
+    Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(tr("This phone hosts the hotspot"),Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
             Switch(d.hosting,{ d.changeHost(it) },enabled=!d.running)
         }
         Text(if(d.hosting) tr("Join the display to this hotspot. Mobile data may apply.")
         else tr("Using another phone’s hotspot? Join it on both devices. Phone checks are optional."),style=MaterialTheme.typography.bodyMedium)
-    }
-    Panel {
-        TextButton({ d.tab=1 }) { Text(d.model?.getString("name") ?: tr("Choose your display")) }
-        d.model?.let { model ->
-            Heading(model.bands())
-            DetailLink(tr("View model details"), d.web)
-        }
-        var routerOpen by remember { mutableStateOf(false) }
-        TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) tr("Hide router") else tr("Router options")) }
-        if(routerOpen) {
-            Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){if(d.router!=it) d.resetDiagnosis();d.router=it}
-            DetailLink(tr("View router guide"), WEB, d.routers.getJSONObject(d.router).getString("name"))
-        }
-    }
-    Panel {
-        Heading(tr("Compare the same task"))
-        Choice(listOf(tr("Calendar event"),tr("New photo"),tr("First activation")),d.task,d::chooseTask)
-        Text(tr("Changing the task or hotspot phone clears all three steps."), style=MaterialTheme.typography.bodySmall)
-        Text(when(d.task) {
-            0 -> tr("Use a fresh event in the same calendar at each step.")
-            1 -> tr("Use a different photo from the same sender at each step.")
-            else -> d.advice
-        })
     }
     val order = (if(d.hosting) listOf(1,0,2) else listOf(0,1,2)).filter {
         d.task!=2 || it!=2 && (!d.activated || d.answers[it]!=0)
@@ -856,8 +895,21 @@ internal fun JSONObject.bands() = when(getString("band")) {
         }
     }
     Panel {
+        TextButton({ d.go(Page.DEVICES) }) { Text(d.model?.getString("name") ?: tr("Choose your display")) }
+        d.model?.let { model ->
+            Heading(model.bands())
+            DetailLink(tr("View model details"), d.web)
+        }
+        var routerOpen by remember { mutableStateOf(false) }
+        TextButton({routerOpen=!routerOpen}) { Text(if(routerOpen) tr("Hide router") else tr("Router options")) }
+        if(routerOpen) {
+            Choice(List(d.routers.length()){d.routers.getJSONObject(it).getString("name")},d.router){d.router=it}
+            DetailLink(tr("View router guide"), WEB, d.routers.getJSONObject(d.router).getString("name"))
+        }
+    }
+    Panel {
         Heading(d.advice)
-        Button({ d.tab=3 }) { Text(tr("Preview report")) }
+        Button({ d.go(Page.REPORT) }) { Text(tr("Preview report")) }
         TextButton({ d.clearComparison() }) { Text(tr("Clear comparison")) }
     }
 }
