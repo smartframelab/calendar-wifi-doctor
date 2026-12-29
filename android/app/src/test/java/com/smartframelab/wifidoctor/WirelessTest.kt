@@ -29,3 +29,24 @@ class WirelessTest {
         assertFalse(info.copy(bundled=null).canInstall)
     }
 }
+
+class WirelessReadTest {
+    @Test fun shortReplyFollowedByRemoteClose() {
+        var first=true
+        assertEquals("10K1",readWirelessReply({true}) { buffer ->
+            if(!first) throw java.io.IOException("Stream closed.")
+            first=false
+            "10K1\n".toByteArray().copyInto(buffer)
+            5
+        })
+    }
+
+    @Test fun incompleteOrDisconnectedReplyIsNotSuccess() {
+        assertTrue(runCatching { readWirelessReply({false}) { throw java.io.IOException("Stream closed.") } }.isFailure)
+        assertTrue(runCatching { readWirelessReply({true}) { throw java.io.IOException("Stream closed.") } }.isFailure)
+        assertTrue(runCatching { readWirelessReply({true}) { 4097 } }.isFailure)
+        assertTrue(runCatching { parseAgentReply("package:com.smartframelab.displayagent versionCode:1") }.isFailure)
+        assertNull(parseAgentReply("SFL_DONE"))
+        assertEquals(17L,parseAgentReply("package:com.smartframelab.displayagent versionCode:17\nSFL_DONE"))
+    }
+}

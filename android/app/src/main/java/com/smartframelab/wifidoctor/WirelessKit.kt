@@ -59,7 +59,8 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
     }
 
     val pairError=uiText("Pairing failed. Open a fresh code and check the pairing port.|配对失败，请重新获取配对码并核对配对端口。|Solicita otro código y revisa el puerto.|Neuen Code anfordern und Kopplungsport prüfen.|Yeni kod alın ve eşleme bağlantı noktasını kontrol edin.")
-    val linkError=uiText("Check the connection port and pair again.|请核对连接端口并重新配对。|Comprueba el puerto de conexión y vuelve a vincular.|Verbindungsport prüfen und neu koppeln.|Bağlantı noktasını kontrol edip tekrar eşleyin.")
+    val linkError=uiText("Check the connection port and retry.|连接失败，请核对无线调试主页的端口后重试。|Revisa el puerto y reintenta.|Port prüfen und erneut versuchen.|Bağlantı noktasını kontrol edip tekrar deneyin.")
+    val readError=uiText("Connected. Could not read display details. Retry the check.|已连接，但读取设备信息失败。请重试检查。|Conectado. Reintenta la lectura.|Verbunden. Gerätedaten erneut abrufen.|Bağlandı. Cihaz bilgilerini yeniden okuyun.")
     val installError=uiText("Check the Agent version on the display before retrying.|安装结果未确认，请先在日历上查看 Agent 版本。|Comprueba la versión en la pantalla antes de repetir.|Vor erneutem Versuch Version am Display prüfen.|Tekrar denemeden önce sürümü kontrol edin.")
     val paired=pairPort!=null
     val valid=wirelessEndpoint(space,ip,port,pairPort)
@@ -76,6 +77,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
         val current=session
         scope.launch {
             var client=current
+            var connected=false
             try {
                 val result=withTimeout(if(install) 90000L else 25000L) {
                     runInterruptible(Dispatchers.IO) {
@@ -84,7 +86,9 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                         when {
                             install -> link.installConfirmed(ctx,requireNotNull(prior))
                             paired -> {
+                                link.disconnect()
                                 check(link.connect(target,number))
+                                connected=true
                                 link.inspect(ctx)
                             }
                             else -> {
@@ -103,13 +107,21 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 info=result
                 done=install
             } catch(e:Exception) {
-                client?.let { old -> Thread { runCatching { old.close() } }.start() }
+                val retry=paired && isActive && current!=null && network==d.activeWifi() && space==ctx.space(network) && !d.hosting
+                if(!retry) client?.let { old -> Thread { runCatching { old.close() } }.start() }
                 if(!isActive) return@launch
-                failure=if(install) installError else if(paired) linkError else pairError
-                session=null
-                pairPort=null
+                failure=when {
+                    install -> installError
+                    connected -> readError
+                    paired -> linkError
+                    else -> pairError
+                }
+                if(!retry) {
+                    session=null
+                    pairPort=null
+                    port=""
+                }
                 info=null
-                port=""
             } finally { busy=false }
         }
     }
@@ -136,6 +148,7 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                     label={Text(uiText("Six-digit code|六位配对码|Código de seis cifras|Sechsstelliger Code|Altı haneli kod"))},
                     visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
                 if(ip.isNotBlank() && port.isNotBlank() && !valid) Text(uiText("Check the local IP and port. The two ports differ.|请核对同网段 IP 和端口。连接与配对端口不同。|Revisa la IP local y los dos puertos distintos.|Lokale IP und die beiden unterschiedlichen Ports prüfen.|Yerel IP ve iki farklı bağlantı noktasını kontrol edin."))
+                if(failure.isNotEmpty()) Text(failure,color=MaterialTheme.colorScheme.error)
                 Button({runStep()},Modifier.fillMaxWidth(),enabled=ready&&!busy) {
                     Text(if(paired) uiText("Connect and check|连接并检查|Conectar y comprobar|Verbinden und prüfen|Bağlan ve kontrol et") else uiText("Pair|配对|Vincular|Koppeln|Eşleştir"))
                 }
@@ -148,7 +161,6 @@ internal const val wirelessTitle="Wireless debugging|无线调试|Depuración in
                 if(done) Text("✓ Display Agent ${result.version}")
             }
             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(failure.isNotEmpty()) Text(failure,color=MaterialTheme.colorScheme.error)
             TextButton(close) { Text(end) }
         }
     }

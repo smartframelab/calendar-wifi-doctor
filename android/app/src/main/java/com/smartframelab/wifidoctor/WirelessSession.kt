@@ -47,17 +47,10 @@ internal class WirelessSession : AbsAdbConnectionManager() {
             }
             stream.flush()
         }
-        val out=ByteArrayOutputStream()
-        while(true) {
-            val n=stream.read(buffer,0,buffer.size)
-            if(n<=0) break
-            check(out.size()+n<=4096)
-            out.write(buffer,0,n)
-        }
-        out.toString("UTF-8").trim()
+        readWirelessReply({ stream.isClosed && isConnected }) { stream.read(it,0,it.size) }
     }
 
-    private fun installed()=agentCode(response("cmd package list packages --show-versioncode com.smartframelab.displayagent"))
+    private fun installed()=parseAgentReply(response("cmd package list packages --show-versioncode com.smartframelab.displayagent && echo SFL_DONE"))
     @Suppress("DEPRECATION")
     fun inspect(context:Context):WirelessInfo {
         val model=response("getprop ro.product.model")
@@ -82,4 +75,25 @@ internal class WirelessSession : AbsAdbConnectionManager() {
         } finally { file.delete() }
         return inspect(context).also { check(it.installed==prior.bundled) }
     }
+}
+
+// libadb 3.1.1 reports a remote close either as EOF or an IOException after data.
+internal fun readWirelessReply(remoteClosed:()->Boolean,read:(ByteArray)->Int):String {
+    val buffer=ByteArray(4096)
+    val out=ByteArrayOutputStream()
+    while(true) {
+        val n=try { read(buffer) } catch(e:java.io.IOException) {
+            if(e.message=="Stream closed." && out.size()>0 && remoteClosed()) break
+            throw e
+        }
+        if(n<=0) break
+        check(n<=buffer.size-out.size())
+        out.write(buffer,0,n)
+    }
+    return out.toString("UTF-8").trim()
+}
+
+internal fun parseAgentReply(value:String):Long? {
+    check(value.lineSequence().last()=="SFL_DONE")
+    return agentCode(value.removeSuffix("SFL_DONE").trim())
 }
