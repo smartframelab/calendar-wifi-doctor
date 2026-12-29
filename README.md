@@ -16,6 +16,12 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.10-dev · Sharing and device tools
+
+**Report → Share report** previews the current readings before you choose plain text or numbered PNG pages. Connected display readings and phone request timings are included when available. Phone hardware and imported device details are opt-in. Review the model names and technical details before sharing. Network names, IP addresses, pairing codes, files and terminal output stay out of the report.
+
+The connection card shows the connected model and Android version when known. **Tools** opens each device tool separately. In **Files**, use **Browse** to save a file to the phone, **Send file** to select the destination on the display, or **Install APK** to choose and confirm an installer.
+
 ### Android 0.11.9-dev · Display dashboard
 
 Display Agent 0.10.7-dev puts resource meters and shortcuts for Wi-Fi, Bluetooth, location and display settings above three tabs. Use **Network** for link details, **System** for device and power readings, and **Hardware** for sensor and camera availability. Press and hold a reading to select text.
@@ -205,7 +211,7 @@ Network names, IP addresses, gateway, DNS servers and time zone stay on their re
 
 - **Service status** on Android checks one selected public status page. Read the notice for the affected service. A successful response only establishes that the page loaded.
 - **Connection stability** on Android checks up to 12 replies in a foreground session of at most 60 seconds. It reports consecutive unverified requests and the median change between adjacent verified times. These timings include the server. They cannot measure radio packet loss. Switching networks cancels the run.
-- **Report** keeps phone checks, imported observations and manual delivery results separate. Android includes a summary of any completed placement and stability checks. The imported code, image, radio details, account, calendar titles and absolute timestamps stay out of the export. On iOS you can preview and share calendar notes and ICS counts separately.
+- **Report** keeps phone checks, imported observations and manual delivery results separate. Android includes a summary of any completed placement and stability checks. Android previews the export time and lets you include imported device readings. The original code, source image, account and calendar titles stay private. On iOS you can preview and share calendar notes and ICS counts separately.
 
 ## Accessibility in 0.8.0
 
@@ -432,6 +438,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.10 | Android development | Text and PNG sharing, connection cards and standalone device tools. |
 | 0.11.9 | Android development | Adaptive display dashboard and quick controls. |
 | 0.11.8 | Android development | Standalone network and system details with Wi-Fi and Bluetooth controls. |
 | 0.11.7 | Android development | Live resource meters and compact settings on the display. |

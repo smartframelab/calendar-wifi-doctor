@@ -44,7 +44,7 @@ internal fun Context.bundledAgent(file:File):String {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun UsbKit(route:String,close:()->Unit) {
+@Composable internal fun UsbKit(d:Doctor,route:String,close:()->Unit) {
     val context=LocalContext.current
     val manager=context.getSystemService(UsbManager::class.java)
     val lang=reportLanguage()
@@ -119,20 +119,21 @@ internal fun Context.bundledAgent(file:File):String {
     }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true),properties=ModalBottomSheetProperties(securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Heading(uiText(diagnosticTitle)+" · USB")
-            if(bundled) Text("Display Agent · "+when(verified) {
+            val single=directTool(route)
+            if(single) ToolHeading(route,"USB",close) else Heading(uiText(diagnosticTitle)+" · USB")
+            if(!single && bundled) Text("Display Agent · "+when(verified) {
                 "" -> "…"
                 "×" -> uiText("Invalid signature|签名校验失败|Firma inválida|Signatur ungültig|Geçersiz imza")
                 else -> "$verified ✓"
             })
-            Text(uiText("Connect the phone to the display’s USB debugging port with a data cable. Keep the display powered. Unlock it to approve the connection.|请用数据线连接日历的 USB 调试口，日历保持独立供电并解锁。|Conecta el teléfono al puerto de depuración USB. Mantén la pantalla encendida y desbloqueada.|Datenkabel am USB-Debugging-Anschluss verwenden. Display mit Strom versorgen und entsperren.|USB hata ayıklama bağlantısını kullanın. Ekranın gücünü ve kilidini kontrol edin."))
+            if(!single) Text(uiText("Connect the phone to the display’s USB debugging port with a data cable. Keep the display powered. Unlock it to approve the connection.|请用数据线连接日历的 USB 调试口，日历保持独立供电并解锁。|Conecta el teléfono al puerto de depuración USB. Mantén la pantalla encendida y desbloqueada.|Datenkabel am USB-Debugging-Anschluss verwenden. Display mit Strom versorgen und entsperren.|USB hata ayıklama bağlantısını kullanın. Ekranın gücünü ve kilidini kontrol edin."))
             if(status.isNotEmpty()) Text(status)
             val host=context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)
-            Text("USB Host / OTG · "+if(host) "✓" else "—")
+            if(!single) Text("USB Host / OTG · "+if(host) "✓" else "—")
             if(devices.isEmpty()) Text(uiText("No USB device detected. Check the data cable and USB role.|未检测到 USB 设备，请检查数据线和主机模式。|Comprueba el cable USB.|USB-Kabel und Rolle prüfen.|USB kablosunu kontrol edin."))
             for(device in devices) {
-                Text("VID %04X · PID %04X".format(device.vendorId,device.productId))
-                Text((0 until device.interfaceCount).map { i ->
+                if(!single) Text("VID %04X · PID %04X".format(device.vendorId,device.productId))
+                if(!single) Text((0 until device.interfaceCount).map { i ->
                     val f=device.getInterface(i)
                     interfaceName(f.interfaceClass,f.interfaceSubclass,f.interfaceProtocol)
                 }.distinct().joinToString(" · "))
@@ -153,16 +154,17 @@ internal fun Context.bundledAgent(file:File):String {
                                 }
                             } finally { reading=false;status="" }
                         }
-                        Button({
+                        if(!single || snapshot==null) Button({
                             usbScope.launch {
                                 snapshot=null
-                                try { snapshot=parseSnapshot(read(DisplayQuery.Overview)) }
+                                d.usbResult=null
+                                try { snapshot=parseSnapshot(read(DisplayQuery.Overview));d.usbResult=snapshot }
                                 catch(e:CancellationException) { throw e }
                                 catch(_:Exception) { status=tr("Unavailable") }
                             }
-                        },enabled=!sending && !reading) { Text(uiText(diagnoseLabel)) }
+                        },enabled=!sending && !reading) { Text(if(single) uiText("Open tool|打开工具|Abrir|Öffnen|Aç") else uiText(diagnoseLabel)) }
                         snapshot?.let {
-                            DeviceConsole(it,start=toolIndex(route),files={ request ->
+                            DeviceConsole(it,start=toolIndex(route),standalone=single,files={ request ->
                                 check(!reading && !sending)
                                 reading=true
                                 try { context.usbSession(device) { transport -> transport.files(request) {} } }
@@ -170,7 +172,7 @@ internal fun Context.bundledAgent(file:File):String {
                             }) { q -> read(q) }
                         }
                     }
-                    if(verified !in listOf("","×") && (0 until device.interfaceCount).any { i ->
+                    if(!single && verified !in listOf("","×") && (0 until device.interfaceCount).any { i ->
                         val f=device.getInterface(i)
                         interfaceName(f.interfaceClass,f.interfaceSubclass,f.interfaceProtocol)=="ADB"
                     }) Button({selected=device},enabled=!sending && !reading) {Text(install)}
@@ -181,6 +183,7 @@ internal fun Context.bundledAgent(file:File):String {
                 }) { Text(uiText("Allow USB access|请求 USB 访问|Permitir USB|USB erlauben|USB izni ver")) }
             }
             TextButton({refresh++}) { Text(uiText("Refresh|刷新|Actualizar|Aktualisieren|Yenile")) }
+            if(single) return@Column
             Heading(uiText("USB drive alternative|通过 U 盘安装|Memoria USB|USB-Stick|USB bellek"))
             Text(uiText("Save the signed APK to a USB drive. Open it on the display and confirm installation. Manage updates and removal on the display.|将签名 APK 保存到 U 盘，在日历上打开并确认安装。更新和卸载在日历端完成。|Guarda el APK en USB y confirma la instalación en la pantalla.|APK auf USB speichern und am Display installieren.|APK’yi USB’ye kaydedip ekranda kurulumu onaylayın."))
             if(bundled) {
@@ -218,6 +221,7 @@ internal fun androidUsb(device:android.hardware.usb.UsbDevice) =
             val devices=runCatching {
                 context.getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty().filter(::androidUsb)
             }.getOrDefault(emptyList())
+            d.usbResult=null
             d.usbDisplay=when(devices.size) {
                 0 -> null
                 1 -> devices.first().productName?.take(40) ?: "USB"

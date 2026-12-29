@@ -146,3 +146,45 @@ private const val updateDevice="Update device|更新设备|Actualizar equipo|Ger
         }
     }
 }
+
+internal fun directTool(route:String)=route.substringAfter(':',"").toIntOrNull() in 0..6
+
+@Composable internal fun ToolHeading(route:String,name:String,close:()->Unit) {
+    val label=sections.getOrNull(toolIndex(route)) ?: if(toolIndex(route)==6) exitDisplayLabel
+        else "Portal diagnostics|认证诊断|Portal|Portaldiagnose|Portal tanısı"
+    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Heading(uiText(label))
+            Text(name,style=MaterialTheme.typography.bodySmall)
+        }
+        TextButton(close) { Text(tr("Done")) }
+    }
+}
+
+@Composable internal fun ConnectionCard(d:Doctor) {
+    val device=d.linked
+    val usb=device==null && !d.paired && d.usbDisplay!=null
+    val name=if(usb) d.usbDisplay.orEmpty() else device?.model
+        ?: d.savedName.takeIf { d.hasSaved && it.isNotBlank() }
+        ?: d.wirelessTarget.ifBlank { tr("My display") }
+    val status=when {
+        usb -> "USB · "+uiText("Attached|已接入|Conectado|Angeschlossen|Takılı")
+        device!=null -> "Wi-Fi · Android "+device.android+" · "+uiText("Connected|已连接|Conectado|Verbunden|Bağlı")
+        d.reconnecting -> uiText("Reconnecting|正在重连|Reconectando|Verbinde erneut|Yeniden bağlanıyor")
+        d.paired -> uiText("Paired · Connect|已配对 · 继续连接|Vinculado · Conectar|Gekoppelt · Verbinden|Eşlendi · Bağlan")
+        else -> uiText("Saved · Connect|已记住 · 连接|Guardado · Conectar|Gespeichert · Verbinden|Kayıtlı · Bağlan")
+    }
+    Surface(onClick={d.sheet=if(usb) "USB" else "Wireless"},shape=RoundedCornerShape(24.dp),
+        color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.tool_display),null,tint=MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(name,style=MaterialTheme.typography.titleMedium)
+                Text(status,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if(d.paired) TextButton({d.disconnect()}) {Text(uiText("Disconnect|断开|Desconectar|Trennen|Kes"))}
+            else Text("›",style=MaterialTheme.typography.titleLarge)
+        }
+    }
+}

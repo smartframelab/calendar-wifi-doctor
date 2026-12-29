@@ -61,7 +61,7 @@ internal fun Tools(d: Doctor) {
     else if (sheet == "Receipt") ReceiptReader(d) { d.sheet="" }
     else if (sheet == "Health") ServiceHealth(d) { d.sheet="" }
     else if (sheet == "Stability") Stability(d) { d.sheet="" }
-    else if (sheet == "USB" || sheet.startsWith("USB:")) UsbKit(sheet) { d.sheet="" }
+    else if (sheet == "USB" || sheet.startsWith("USB:")) UsbKit(d,sheet) { d.sheet="" }
     else if (sheet == "Display") DisplayReader(d) { d.sheet = "" }
     else if (sheet == "BLE") BluetoothCheck { d.sheet = "" }
     else if (sheet == "Placement") Placement(d) { d.sheet = "" }

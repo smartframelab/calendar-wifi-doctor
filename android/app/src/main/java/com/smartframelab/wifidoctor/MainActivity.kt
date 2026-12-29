@@ -119,6 +119,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         answers=listOf(0,0,0)
         snapshots.clear()
         evidence=null
+        usbResult=null
         receipt=null
         serviceSummary=null
     }
@@ -146,6 +147,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal val selected get()=stack.last { it.ordinal<4 }.ordinal
     internal var sheet by mutableStateOf("")
     internal var wirelessTarget by mutableStateOf("")
+    internal var savedName by mutableStateOf("")
+    internal var usbResult by mutableStateOf<DisplaySnapshot?>(null)
     internal var paired by mutableStateOf(false)
     internal var linked by mutableStateOf<WirelessInfo?>(null)
     internal var wirelessEpoch by mutableIntStateOf(0)
@@ -154,6 +157,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     internal var reconnecting by mutableStateOf(false)
     internal var usbDisplay by mutableStateOf<String?>(null)
     internal fun forgetDisplay() {
+        savedName=""
         remembered.forget()
         hasSaved=false
         disconnect()
@@ -208,17 +212,31 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         add("Digital Calendar & Frame Wi-Fi Doctor")
         if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
         val lang=Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language
-        add("Phone|手机实测|Teléfono|Telefon|Telefon".localized(lang)+" · "+listOfNotNull(band,radio,linkRadio.security?.let(::tr)).joinToString(" "))
+        val wireless=listOfNotNull(band,radio,linkRadio.security?.let(::tr)).filter { it.isNotBlank() }
+        if(!hosting && wireless.isNotEmpty()) add("Phone|手机实测|Teléfono|Telefon|Telefon".localized(lang)+" · "+wireless.joinToString(" "))
+        if(!hosting && attempts.isNotEmpty()) {
+            add(attemptLines(attempts))
+            add(guidance)
+        }
         evidence?.let { item ->
             add("Display settings confirmed|已核对日历设置|Datos confirmados|Displaydaten bestätigt|Ekran doğrulandı".localized(lang))
             addAll(item.observations(lang))
         }
         linked?.let { device ->
-            add("Android · "+device.android)
+            add("Wi-Fi · "+device.model+" · Android "+device.android)
+            add(shareFacts(device.facts,lang))
             addAll(device.health?.lines(lang).orEmpty())
             device.installed?.let { add("Display Agent · #$it") }
         }
-        addAll(findings())
+        usbResult?.let {
+            add("USB · "+tr("Display"))
+            addAll(it.health.lines(lang))
+            add(shareFacts(it.facts,lang))
+        }
+        receipt?.let {
+            add(it.description())
+        }
+        addAll(findings(includeReceipt=false))
         add("Interpretation|分析建议|Interpretación|Einschätzung|Yorum".localized(lang)+" · "+compatibility())
         answers.take(2).forEachIndexed { i, answer ->
             if (answer==0 && snapshots[i]==null) return@forEachIndexed
@@ -227,7 +245,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         }
         if(answers.any { it!=0 }) add(tr("First activation")+" · "+advice)
         add(WEB)
-    }.joinToString("\n\n")
+    }.filter { it.isNotBlank() }.joinToString("\n\n")
 
     private val manager = app.getSystemService(ConnectivityManager::class.java)
     private var network: Network? = null
@@ -447,19 +465,15 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                         else IconButton({d.go(Page.SETTINGS)}) { Icon(Icons.Default.Settings,tr("Open settings")) }
                     }
                     if(d.reconnecting) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if(d.paired) Row(verticalAlignment=Alignment.CenterVertically) {
-                        TextButton({d.sheet="Wireless"},Modifier.weight(1f)) {
-                            Text(d.linked?.let { it.model+" · Android "+it.android } ?: uiText("Paired · Connect|已配对 · 继续连接|Vinculado · Conectar|Gekoppelt · Verbinden|Eşlendi · Bağlan"))
-                        }
-                        TextButton({d.disconnect()}) { Text(uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")) }
-                    }
-                    if(!d.paired && d.page in listOf(Page.CHECK,Page.TOOLS,Page.REPORT)) CurrentDisplay(d)
+                    if(d.page!=Page.SETTINGS && (d.paired || d.usbDisplay!=null || d.hasSaved)) ConnectionCard(d)
+                    else if(d.page in listOf(Page.CHECK,Page.TOOLS,Page.REPORT)) CurrentDisplay(d)
                     when(d.page) {
                         Page.CHECK -> Check(d)
                         Page.DEVICES -> Devices(d)
                         Page.TOOLS -> Tools(d)
                         Page.HOTSPOT -> Hotspot(d)
                         Page.REPORT -> {
+                            if(!d.running) ExportPreview(d=d)
 
                             d.linked?.let { device -> Panel {
                                 DeviceReadings(device)
@@ -488,7 +502,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 }
                             }
                             d.findings(includeReceipt=false).forEach { Panel { Text(it) } }
-                            if (!d.running) ExportPreview(d.report)
+
                             ResetButton(d)
                             if (d.save && d.last.isNotBlank()) CheckHistory(d)
                             else Panel {
@@ -1053,29 +1067,6 @@ internal fun JSONObject.bands() = when(getString("band")) {
 }
 
 @Composable
-private fun ExportPreview(text: String) {
-    val context = LocalContext.current
-    var preview by remember(text) { mutableStateOf(false) }
-    FilledTonalButton({ preview = true }, Modifier.fillMaxWidth()) {
-        Icon(Icons.Default.Share, null)
-        Text("  " + tr("Preview shared text"))
-    }
-    if (preview) AlertDialog(
-        onDismissRequest = { preview = false },
-        title = { Text(tr("Preview shared text")) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { CopyLine(text) } },
-        dismissButton = { TextButton({ preview = false }) { Text(tr("Done")) } },
-        confirmButton = {
-            Button({
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                context.startActivity(Intent.createChooser(send, null))
-                preview = false
-            }) { Text(tr("Share report")) }
-        }
-    )
-}
-
-@Composable
 private fun CheckHistory(d: Doctor) {
     val rows = d.last.lines()
     val stats = d.metrics.lines().takeWhile { CheckStats.decode(it) != null }.mapNotNull(CheckStats::decode).take(rows.size)
@@ -1139,7 +1130,7 @@ private fun PhoneReport(d:Doctor) {
             }
         }
         if (expanded) {
-            Text("Local only. These details stay out of shared reports.|仅本机可见，分享报告不含这些明细。|Estos datos no se comparten.|Nur lokal, nicht im geteilten Bericht.|Yalnızca bu cihazda. Paylaşılan rapora eklenmez.".localized(lang))
+            Text("Phone hardware is optional. SSID and IP addresses stay private.|分享时可选手机硬件明细，不含网络名称和 IP 地址。|Hardware opcional. Sin SSID ni IP.|Hardware optional. Ohne SSID oder IP.|Donanım isteğe bağlı. SSID ve IP paylaşılmaz.".localized(lang))
             TextButton({ refresh++ }) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
             var samples by remember(info,refresh) { mutableStateOf(emptyMap<Fact,String>()) }
             LaunchedEffect(info,refresh) { samples = context.readSensors() }

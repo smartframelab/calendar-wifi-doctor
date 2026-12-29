@@ -97,6 +97,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
             return@LaunchedEffect
         }
         if(busy || session!=null || !d.hasSaved || code.isNotEmpty()) return@LaunchedEffect
+        d.savedName=saved.model
         remembered=saved
         ip=saved.ip
         port=saved.port.toString()
@@ -167,6 +168,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
                     saveError=saved==null
                     if(saved!=null) {
                         d.remembered.save(saved)
+                        d.savedName=record.model
                         remembered=record
                         d.hasSaved=true
                     }
@@ -224,6 +226,19 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true),
         properties=ModalBottomSheetProperties(securePolicy=SecureFlagPolicy.SecureOn)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            val single=directTool(d.sheet)
+            val connected=session
+            val reading=info
+            if(single && connected!=null && reading!=null && !busy) {
+                ToolHeading(d.sheet,reading.model,close)
+                key(connected,d.sheet) {
+                    DeviceConsole(DisplaySnapshot(reading.facts,requireNotNull(reading.health)),
+                        start=toolIndex(d.sheet),standalone=true,
+                        files={ request -> runInterruptible(Dispatchers.IO) { connected.files(request) } },
+                        picking={picking=it}) { q -> runInterruptible(Dispatchers.IO) { connected.query(q) } }
+                }
+                return@Column
+            }
             Heading(uiText(diagnosticTitle)+" · "+uiText(wirelessTitle))
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Text(uiText(autoLabel),Modifier.weight(1f))

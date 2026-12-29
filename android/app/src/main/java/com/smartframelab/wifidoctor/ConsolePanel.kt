@@ -25,14 +25,14 @@ internal val sections=listOf(
     }
 }
 
-@Composable internal fun DeviceConsole(snapshot:DisplaySnapshot,start:Int=0,files:RequestFiles,picking:(Boolean)->Unit={},query:suspend (DisplayQuery)->String) {
+@Composable internal fun DeviceConsole(snapshot:DisplaySnapshot,start:Int=0,standalone:Boolean=false,files:RequestFiles,picking:(Boolean)->Unit={},query:suspend (DisplayQuery)->String) {
     if(start==5 || start==6) {
         OpenDisplayPortal(snapshot.facts[Fact.Model] ?: "Android",query,exit=start==6,show=true)
         return
     }
     var index by remember(start) { mutableIntStateOf(start) }
-    ConsoleTabs(index) { index=it }
-    if(index==0) OpenDisplayPortal(snapshot.facts[Fact.Model] ?: "Android",query)
+    if(!standalone) ConsoleTabs(index) { index=it }
+    if(!standalone && index==0) OpenDisplayPortal(snapshot.facts[Fact.Model] ?: "Android",query)
     val lang=reportLanguage()
     val network=Fact.Frequency..Fact.Portal
     val facts=snapshot.facts

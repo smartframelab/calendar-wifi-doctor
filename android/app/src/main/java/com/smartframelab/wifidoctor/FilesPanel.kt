@@ -30,6 +30,7 @@ private data class Selected(val file:File,val name:String,val pkg:String?=null)
     var downloading by remember { mutableStateOf<SharedItem?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var mode by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) }
     var limit by remember { mutableIntStateOf(25) }
     var search by remember { mutableStateOf("") }
@@ -147,39 +148,60 @@ private data class Selected(val file:File,val name:String,val pkg:String?=null)
             }) { Text(uiText(if(install) installTitle else sendTitle)) }
         })
     }
-    Text(uiText("Choose a folder on the display, keep sharing open, then refresh here. Up to 512 MiB per file.|在日历端选择文件夹，保持共享页面打开，然后在此刷新。单文件上限 512 MiB。|Comparte la carpeta y actualiza. Máximo 512 MiB.|Ordnerfreigabe offen lassen und aktualisieren. Max. 512 MiB.|Klasörü paylaşın ve yenileyin. En fazla 512 MiB."))
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        OutlinedButton({ run {
+    val modes=listOf("Browse|浏览|Explorar|Durchsuchen|Göz at",sendTitle,installTitle)
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        modes.forEachIndexed { i,title ->
+            FilterChip(mode==i,{mode=i;status=""},enabled=!busy,label={Text(uiText(title))})
+        }
+    }
+    if(mode==2) {
+        Text(uiText("Phone → Display · APK · 512 MiB max|手机 → 日历 · APK · 上限 512 MiB|Teléfono → Pantalla · APK · 512 MiB|Telefon → Display · APK · 512 MiB|Telefon → Ekran · APK · 512 MiB"))
+        Button({launch { apk.launch(arrayOf("application/vnd.android.package-archive","application/octet-stream")) }},
+            Modifier.fillMaxWidth(),enabled=!busy) { Text(uiText("Choose APK|选择 APK|Elegir APK|APK wählen|APK seç")) }
+    } else if(rows==null) {
+        Text(uiText("Keep the folder open on the display, then refresh.|在日历上选好文件夹并保持共享，再回到这里刷新。|Comparte la carpeta y actualiza.|Ordner freigeben und aktualisieren.|Klasörü paylaşın ve yenileyin."))
+        FilledTonalButton({ run {
             check("Status: ok" in request(FileRequest.Open()))
             rows=null;path=listOf("root" to "/")
-        } },enabled=!busy) { Text(uiText("Share folder on display|在设备上选择文件夹|Compartir carpeta|Ordner freigeben|Klasör paylaş")) }
-        TextButton({navigate(listOf("root" to "/"))},enabled=!busy) { Text(uiText("Refresh root|刷新根目录|Actualizar raíz|Neu laden|Yenile")) }
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Button({launch { choose.launch(arrayOf("*/*")) }},enabled=!busy && rows!=null) { Text(uiText(sendTitle)) }
-        OutlinedButton({launch { apk.launch(arrayOf("application/vnd.android.package-archive","application/octet-stream")) }},enabled=!busy) { Text(uiText(installTitle)) }
+        } },Modifier.fillMaxWidth(),enabled=!busy) { Text(uiText("1 · Choose on display|1 · 在日历上选择文件夹|1 · Elegir en pantalla|1 · Am Display wählen|1 · Ekranda seç")) }
+        Button({navigate(listOf("root" to "/"))},Modifier.fillMaxWidth(),enabled=!busy) {
+            Text(uiText("2 · Load folder|2 · 刷新文件夹|2 · Cargar carpeta|2 · Ordner laden|2 · Klasörü aç"))
+        }
     }
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if(status.isNotBlank()) Text(status)
+    if(mode==2) return
     rows?.let { all ->
-        Text(path.joinToString(" › ") { it.second })
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Text(path.joinToString(" › ") { it.second },Modifier.weight(1f))
+            TextButton({navigate(path)},enabled=!busy) {Text(uiText("Refresh|刷新|Actualizar|Aktualisieren|Yenile"))}
+            TextButton({rows=null;status="";tab=0},enabled=!busy) {Text(uiText("Change|更换|Cambiar|Ändern|Değiştir"))}
+        }
+        if(mode==1) {
+            Text(uiText("Phone → Display · 512 MiB max|手机 → 日历 · 单文件上限 512 MiB|Teléfono → Pantalla · 512 MiB|Telefon → Display · 512 MiB|Telefon → Ekran · 512 MiB"))
+            Button({launch { choose.launch(arrayOf("*/*")) }},Modifier.fillMaxWidth(),enabled=!busy) {
+                Text(uiText("Choose local file|选择手机文件|Elegir archivo|Datei wählen|Dosya seç"))
+            }
+        }
         if(path.size>1) TextButton({navigate(path.dropLast(1))},enabled=!busy) { Text("↑ "+path[path.lastIndex-1].second) }
         val categories=listOf("All|全部|Todo|Alle|Tümü","Images|图片|Fotos|Bilder|Resimler","Videos|视频|Vídeos|Videos|Videolar")
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(mode==0) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             categories.forEachIndexed { i,label ->
                 FilterChip(i==tab,{tab=i;limit=25},label={ Text(uiText(label)) })
             }
         }
-        val visible=all.filter { it.name.contains(search,true) && (tab==0 || it.kind=="folder" || it.kind==if(tab==1) "image" else "video") }
+        val visible=all.filter { (mode==0 || it.kind=="folder") && it.name.contains(search,true) && (tab==0 || it.kind=="folder" || it.kind==if(tab==1) "image" else "video") }
         OutlinedTextField(search,{search=it;limit=25},Modifier.fillMaxWidth(),singleLine=true,label={ Text(uiText("Search|搜索|Buscar|Suche|Ara")+" · "+visible.size) })
+        if(visible.isEmpty() && mode==0) Text(uiText("No files|暂无文件|Sin archivos|Keine Dateien|Dosya yok"))
         visible.take(limit).forEach { item ->
             val dir=item.kind=="folder"
             TextButton({
                 if(dir) navigate(path+(item.id to item.name))
                 else { downloading=item;launch { save.launch(item.name) } }
             },enabled=!busy && (dir || item.size in 1..transferMax),modifier=Modifier.fillMaxWidth()) {
-                Text(item.name,Modifier.weight(1f))
-                Text(if(dir) " ›" else "  ${item.size} B ↓")
+                if(dir) Icon(androidx.compose.ui.res.painterResource(R.drawable.tool_files),null,Modifier.padding(end=8.dp).size(20.dp))
+                Text(item.name,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
+                Text(if(dir) " ›" else "  "+android.text.format.Formatter.formatShortFileSize(ctx,item.size)+" ↓")
             }
         }
         if(visible.size>limit) TextButton({limit+=25}) {Text(uiText("More|更多|Más|Mehr|Daha fazla"))}
