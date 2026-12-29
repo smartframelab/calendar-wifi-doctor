@@ -8,9 +8,9 @@ Install the preview and connect to Wi-Fi. On a physical device grant access firs
 
 ## Field checks
 
-1. Disconnect Wi-Fi. Open Nearby Devices and confirm search stays disabled. Reconnect and verify the action becomes available.
+1. Disconnect Wi-Fi. Open LAN services on Android or Nearby Devices on iOS and confirm search stays disabled. Reconnect and verify the action becomes available.
 2. On a fresh iPhone installation, open the page without starting discovery. The local network alert should wait until search. Deny access, then allow Local Network in Settings and retry. Leave precise location disabled.
-3. Use a known AirPlay or Google Cast receiver. Confirm the appropriate service appears. A single receiver offering both protocols can produce two rows. Stop and verify the service list stops updating.
+3. Use a known HTTP, HTTPS, Cast or UPnP service on Android, or an AirPlay or Cast receiver on iOS. Confirm the appropriate service appears. A single receiver offering both protocols can produce two rows. Stop and verify the service list stops updating.
 4. Change networks or background the app mid-search. Previous names should disappear. Close the page, reopen it and inspect a shared report for accidental names or addresses.
 5. Repeat on guest Wi-Fi with client isolation. A missing service is inconclusive. Use a fresh photo or calendar event to check the display independently.
 6. Try larger fonts, dark mode and a screen reader. Check that the Done and Stop search controls remain accessible.

@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartframelab.wifidoctor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.9.10-dev"
+        versionCode = 18
+        versionName = "0.10.0-dev"
     }
     sourceSets["main"].assets.srcDir("../../shared")
     buildFeatures { compose = true; buildConfig = true }
@@ -28,3 +28,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
 }
 android.sourceSets.getByName("main").kotlin.srcDir("../protocol")
+
+// Optional offline copy. Supply a directory containing only a signed DisplayAgent.apk.
+providers.gradleProperty("offlineAgentDir").orNull?.let { dir ->
+    require(file(dir).listFiles()?.map { it.name } == listOf("DisplayAgent.apk"))
+    android.sourceSets.getByName("main").assets.srcDir(dir)
+}

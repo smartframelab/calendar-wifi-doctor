@@ -67,10 +67,12 @@ private fun sampleScreen(): InputImage {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DisplayReader(close: () -> Unit) {
+internal fun DisplayReader(d:Doctor, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var fields by remember { mutableStateOf(DisplayFields()) }
+    var fields by remember { mutableStateOf(d.evidence?.fields ?: DisplayFields()) }
+    val space = if(d.hosting) null else context.space(d.activeWifi())
+    val lang = reportLanguage()
     var busy by remember { mutableStateOf(false) }
     var confirmed by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -78,6 +80,7 @@ internal fun DisplayReader(close: () -> Unit) {
     var capture by rememberSaveable { mutableStateOf<String?>(null) }
     val dir = File(context.cacheDir, "ocr")
     fun read(uri: Uri?, file: File? = null) {
+        d.evidence=null
         sample = uri == null
         confirmed = false
         fields = DisplayFields()
@@ -135,10 +138,13 @@ internal fun DisplayReader(close: () -> Unit) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (sample) Text(tr("Sample data"), color = MaterialTheme.colorScheme.primary)
             if (message.isNotEmpty()) Text(tr(message))
+            if (space!=null && !d.hosting) Text(tr("Phone")+" · "+space.own+"/"+space.prefix+" · "+tr("Gateway")+" "+space.gateway+" · DNS "+space.dns.joinToString())
+            if (space==null) Text(uiText("Wi-Fi subnet unavailable. Check the active network or VPN.|无法获取 Wi-Fi 网段，请检查当前网络或 VPN。|Comprueba la red o VPN.|Netzwerk oder VPN prüfen.|Ağ veya VPN’i kontrol edin."))
             Text(tr("Check each value against the display. Leave missing fields blank."))
             fields.values().forEachIndexed { i, value ->
                 OutlinedTextField(value, { input ->
                     if (input.length <= 15 && input.all { it in '0'..'9' || it == '.' }) {
+                        d.evidence=null
                         fields = when (i) {
                             0 -> fields.copy(ip = input)
                             1 -> fields.copy(gateway = input)
@@ -150,8 +156,31 @@ internal fun DisplayReader(close: () -> Unit) {
                 }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                     label = { Text(listOf("IPv4", tr("Gateway"), "DNS")[i]) })
             }
-            if (confirmed) Text(tr(fields.advice()), style = MaterialTheme.typography.titleMedium)
-            Button({ confirmed = true }, Modifier.fillMaxWidth(), enabled = !busy && fields.valid() && !confirmed) {
+            if (confirmed) {
+                if(!fields.advice().startsWith("An address")) Text(tr(fields.advice()), style = MaterialTheme.typography.titleMedium)
+                d.evidence?.takeIf { it.fields==fields && it.space==space }?.let { item ->
+                    item.observations(lang).forEach { Text(it) }
+                    if(space?.local(fields.ip)==true && !d.hosting) {
+                        Button({
+                            busy=true
+                            val route=d.activeWifi()
+                            scope.launch {
+                                try {
+                                    val ok=echoDisplay(space,item.fields.ip)
+                                    if(d.activeWifi()==route && d.evidence==item && context.space(route)==space)
+                                        d.evidence=item.copy(reply=ok)
+                                } catch (cancel:CancellationException) { throw cancel }
+                                catch (_:Exception) { message="Network access denied." }
+                                finally { busy=false }
+                            }
+                        },enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                            Text(uiText("Ping this IP once|向该 IP 发送一次 Ping|Ping a esta IP|IP einmal anpingen|Bu IP’ye ping gönder"))
+                        }
+                    }
+                }
+                d.compatibility().takeIf { it.isNotBlank() }?.let { Text(it) }
+            }
+            Button({ confirmed = true; if(!sample) d.evidence=ScreenEvidence(fields,space) }, Modifier.fillMaxWidth(), enabled = !busy && fields.valid() && !confirmed) {
                 Text(tr("Confirm and check"))
             }
             TextButton(close, Modifier.fillMaxWidth()) { Text(tr("Done")) }

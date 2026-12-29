@@ -23,6 +23,7 @@ import android.net.Uri
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+internal const val lanTitle="LAN services|局域网服务|Servicios locales|LAN-Dienste|Yerel hizmetler"
 internal enum class SearchState(val title:String) {
     READY("Find a display on Wi-Fi"), SEARCHING("Listening for displays"),
     STOPPED("Search stopped"), CHANGED("Connection changed"),
@@ -32,7 +33,7 @@ internal enum class SearchState(val title:String) {
     companion object {
         fun finished(status:Collection<String>, count:Int) = when {
             "Blocked" in status -> BLOCKED
-            status.size != 2 || status.any { it!="Listening" } -> LIMITED
+            status.isEmpty() || status.any { it!="Listening" } -> LIMITED
             count>0 -> FOUND
             else -> EMPTY
         }
@@ -44,8 +45,10 @@ internal class Nearby(private val context: Context) {
     private val manager=context.getSystemService(NsdManager::class.java)
     private val main=Handler(Looper.getMainLooper())
     private val listeners=mutableListOf<NsdManager.DiscoveryListener>()
-    private val types=mapOf("AirPlay" to "_airplay._tcp","Google Cast" to "_googlecast._tcp")
-    val labels get()=types.keys
+    private val types=mapOf("HTTP" to "_http._tcp","HTTPS" to "_https._tcp","Cast" to "_googlecast._tcp")
+    private var ssdp: kotlinx.coroutines.Job? = null
+    private var generation=0
+    val labels get()=types.keys+"SSDP"
     val services=mutableStateMapOf<String,Set<String>>()
     val status=mutableStateMapOf<String,String>()
     val count get()=services.values.sumOf { it.size }
@@ -69,6 +72,8 @@ internal class Nearby(private val context: Context) {
         seconds=0
     }
     fun stop(reason:SearchState=SearchState.STOPPED) {
+        generation++
+        ssdp?.cancel()
         main.removeCallbacks(tick)
         state=reason
         listeners.forEach { listener -> runCatching { manager.stopServiceDiscovery(listener) } }
@@ -76,12 +81,22 @@ internal class Nearby(private val context: Context) {
         status.keys.toList().forEach { if(status[it] in listOf("Listening","Starting")) status[it]="Stopped" }
     }
     private fun checkFailure() {
-        if(running && listeners.isEmpty()) finish()
+        if(running && listeners.isEmpty() && ssdp?.isActive!=true) finish()
     }
     fun start(network:Network) {
         clear()
         state=SearchState.SEARCHING
         seconds=15
+        val current=generation
+        status["SSDP"]="Starting"
+        ssdp=discoverRootDevices(network) { state,address ->
+            main.post {
+                if(current==generation && running) {
+                    status["SSDP"]=state
+                    if(address!=null) services["SSDP"]=services["SSDP"].orEmpty()+address
+                }
+            }
+        }
         for((label,type) in types) {
             status[label]="Starting"
             val listener=object:NsdManager.DiscoveryListener {
@@ -101,7 +116,7 @@ internal class Nearby(private val context: Context) {
                     checkFailure()
                 }
                 override fun onServiceFound(info:NsdServiceInfo) = update {
-                    services[label]=services[label].orEmpty()+info.serviceName
+                    if(services[label].orEmpty().size<64) services[label]=services[label].orEmpty()+info.serviceName
                 }
                 override fun onServiceLost(info:NsdServiceInfo) = update {
                     services[label]=services[label].orEmpty()-info.serviceName
@@ -126,7 +141,7 @@ internal class Nearby(private val context: Context) {
 
 @Composable internal fun NearbyLink(d:Doctor, trigger: (@Composable (() -> Unit) -> Unit)? = null) {
     var visible by remember { mutableStateOf(false) }
-    if(trigger==null) TextButton({visible=true}) { Text(tr("Nearby Devices")) }
+    if(trigger==null) TextButton({visible=true}) { Text(uiText(lanTitle)) }
     else trigger {visible=true}
     if(!visible) return
     val nearby=d.nearby
@@ -136,18 +151,18 @@ internal class Nearby(private val context: Context) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(horizontal=24.dp).widthIn(max=560.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(tr("Nearby Devices"),Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
+                    Text(uiText(lanTitle),Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleLarge)
                     TextButton({visible=false}) { Text(tr("Done")) }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=18.dp),
                     verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    val ready=d.connected && !d.portal
+                    val ready=d.connected && !d.portal && context.space(d.activeWifi())!=null
                     Text(d.status,color=MaterialTheme.colorScheme.primary)
                     Text(tr(nearby.state.title),Modifier.semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.headlineMedium)
                     Text(when {
                         d.portal -> tr("Sign in to Wi-Fi before searching.")
                         !ready -> tr("Connect to the same Wi-Fi as your display.")
-                        else -> tr("Listen for AirPlay and Google Cast for 15 seconds. One screen can advertise both services.")
+                        else -> uiText("15 s · DNS-SD + SSDP · Services can overlap.|15 秒 · DNS-SD 和 SSDP，同一设备可有多条服务。|15 s · Los servicios pueden coincidir.|15 s · Mehrere Dienste pro Gerät möglich.|15 sn · Hizmetler çakışabilir.")
                     })
                     if(nearby.running) {
                         LinearProgressIndicator(progress={1f-nearby.seconds/15f},modifier=Modifier.fillMaxWidth())
@@ -172,7 +187,7 @@ internal class Nearby(private val context: Context) {
                     }
                     Text(d.model?.getString("name") ?: tr("Check your display"),style=MaterialTheme.typography.titleMedium)
                     Text(if(nearby.count>0) tr("A service name alone cannot identify your model. Send a new photo or event and check that it arrives.")
-                        else tr("Many frames never advertise either service. Guest Wi-Fi can hide devices. Try sending a new photo or event before assuming your screen is offline."))
+                        else uiText("Quiet devices may not appear. Check the IP on the home screen.|未广播的设备可能不显示。请回首页输入日历 IP。|Prueba la IP en Inicio.|IP auf der Startseite prüfen.|Ana sayfada IP’yi dene."))
                     TextButton({visible=false;d.tab=5}){Text(tr("Compare with a hotspot"))}
                     Text(tr("Names stay here until you close this screen. They are excluded from reports."),style=MaterialTheme.typography.bodySmall)
                 }

@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartframelab.displayagent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.9.10-dev"
+        versionCode = 18
+        versionName = "0.10.0-dev"
     }
     buildFeatures { compose = true }
 }

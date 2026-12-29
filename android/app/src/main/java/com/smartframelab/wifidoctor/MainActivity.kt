@@ -120,6 +120,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         if (testingStep >= 0) stop()
         answers=listOf(0,0,0)
         snapshots.clear()
+        evidence=null
         receipt=null
         serviceSummary=null
         trialId = newTrialId()
@@ -146,10 +147,11 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     )
     var tab by mutableIntStateOf(0)
     var filter by mutableStateOf("")
+    internal var evidence by mutableStateOf<ScreenEvidence?>(null)
     internal val nearby = Nearby(app)
     fun startDiscovery() {
         refresh()
-        if(!portal) network?.let { nearby.start(it) }
+        if(!portal) manager.lan(network)?.let { nearby.start(it) }
     }
     var config by mutableStateOf(listOf<String>())
     var query by mutableStateOf("")
@@ -176,7 +178,14 @@ class Doctor(app: Application) : AndroidViewModel(app) {
     val report get() = buildList {
         add("Digital Calendar & Frame Wi-Fi Doctor")
         if(hosting) add(tr("Hotspot on this phone · hotspot probe skipped")) else if(snapshots.isEmpty()) add(tr("Current phone check") + " · $summary") else add(tr("Network labels chosen manually"))
+        val lang=Languages.choice.takeUnless { it=="auto" } ?: java.util.Locale.getDefault().language
+        add("Phone|手机实测|Teléfono|Telefon|Telefon".localized(lang)+" · "+listOfNotNull(band,radio,linkRadio.security?.let(::tr)).joinToString(" "))
+        evidence?.let { item ->
+            add("Display settings confirmed|已核对日历设置|Datos confirmados|Displaydaten bestätigt|Ekran doğrulandı".localized(lang))
+            addAll(item.observations(lang))
+        }
         addAll(findings())
+        add("Interpretation|分析建议|Interpretación|Einschätzung|Yorum".localized(lang)+" · "+compatibility())
         add(taskLabel)
         answers.take(if(task==2) 2 else 3).forEachIndexed { i, answer ->
             if (activated && answer==0) return@forEachIndexed
@@ -242,6 +251,7 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         portal = wifi != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
         if (network != wifi) routeGeneration++
         if (network != wifi || portal) {
+            evidence=null
             serviceSummary = null
             stabilitySummary = null
             stop()
@@ -261,7 +271,8 @@ class Doctor(app: Application) : AndroidViewModel(app) {
         }.getOrNull() else null
         val info = if (Build.VERSION.SDK_INT >= 31 && connected) caps?.transportInfo as? WifiInfo ?: local else local
         ssid=local?.ssid?.takeUnless { it==android.net.wifi.WifiManager.UNKNOWN_SSID }?.trim('"').orEmpty()
-        val link = wifi?.let(manager::getLinkProperties)
+        val link = manager.lan(wifi)?.let(manager::getLinkProperties)
+        if(evidence?.space != getApplication<Application>().space(activeWifi())) evidence=null
         val id = listOf(local?.bssid,info?.bssid).filterNotNull().firstOrNull {
             it.isNotBlank() && it != "02:00:00:00:00:00" && it!="00:00:00:00:00:00"
         }
@@ -411,6 +422,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                     sample.details.filterKeys { it < Fact.Bluetooth }.reportRows(reportLanguage()).forEach { (key,value) -> CopyLine("$key · $value") }
                                 }
                             }
+                            EvidencePanel(d)
                             PhoneReport(d)
                             Panel {
                                 Heading(d.taskLabel)
@@ -450,7 +462,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
     }
 }
 
-@Composable private fun Heading(text:String) = Text(text,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+@Composable internal fun Heading(text:String) = Text(text,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
 // Same geometry as SmartFrameLab /brand/icon.svg, with extra weight at small sizes.
 @Composable private fun LabSignature() {
     val context = LocalContext.current
@@ -505,7 +517,7 @@ private fun openLink(context: Context, url: String) {
     val accent=MaterialTheme.colorScheme.primary
     val max=samples.filterNotNull().maxOrNull()?.coerceAtLeast(1) ?: return
     val description = samples.mapIndexed { i, ms ->
-        tr("Request") + " \${i+1}: " + (ms?.let { "$it ms" } ?: tr("Failed"))
+        tr("Request") + " ${i+1}: " + (ms?.let { "$it ms" } ?: tr("Failed"))
     }.joinToString(", ")
     Canvas(Modifier.fillMaxWidth(.78f).height(38.dp).semantics { contentDescription = description }) {
         var prev:Offset?=null
@@ -530,7 +542,9 @@ private fun openLink(context: Context, url: String) {
             style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         TextButton({d.tab=1}) { Text(if(d.model==null) tr("Choose display") else tr("My display")) }
     }
-    FilledTonalButton({sheet="Calendar"},Modifier.fillMaxWidth()) { Text(tr("Calendar sync test")) }
+    Button({sheet="Display"},Modifier.fillMaxWidth()) {
+        Text(uiText("Check display · IP or photo|检查日历 · 输入 IP 或拍照|Pantalla · IP o foto|Display · IP oder Foto|Ekran · IP veya fotoğraf"))
+    }
     if(!d.hosting) Surface(onClick={sheet="Network"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Icon(androidx.compose.ui.res.painterResource(R.drawable.wifi),null,Modifier.size(28.dp),tint=accent)
@@ -593,7 +607,7 @@ private fun openLink(context: Context, url: String) {
         if(!d.connected || d.portal) TextButton({sheet="Network"}) { Text(tr("Open network details")) }
     }
     ToolRow {
-        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(tr("Nearby Devices"),R.drawable.tool_nearby,open) } }
+        Box(Modifier.weight(1f)) { NearbyLink(d) { open -> QuickTool(uiText(lanTitle),R.drawable.tool_nearby,open) } }
         Box(Modifier.weight(1f)) { QuickTool(tr("Hotspot"),R.drawable.tool_hotspot){d.tab=5} }
     }
     ToolRow {
@@ -603,7 +617,8 @@ private fun openLink(context: Context, url: String) {
     if(!d.hosting && d.save && d.last.isNotBlank()) Surface(onClick={d.tab=3},shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) { Heading(tr("Last check  ›")); Text(d.last.lineSequence().first(),style=MaterialTheme.typography.bodyMedium) }
     }
-    if(sheet=="Calendar") CalendarTrial(d) {sheet=""}
+    if(sheet=="Display") DisplayReader(d) {sheet=""}
+    else if(sheet=="Calendar") CalendarTrial(d) {sheet=""}
     else if(sheet.isNotEmpty()) ToolSheet(d, sheet) { sheet="" }
 }
 
@@ -916,11 +931,7 @@ internal fun JSONObject.bands() = when(getString("band")) {
         }
         Text(tr("Only the time and response summary are saved locally. Turn this off to clear them. No Wi-Fi names or passwords appear in reports."))
     }
-    Panel {
-        Heading(tr("Local network"))
-        NearbyLink(d)
-        Text(tr("Search only when you choose. Service names are never saved or shared."))
-    }
+
 }
 
 @Composable internal fun DetailLink(label: String, url: String, router: String? = null, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
@@ -1077,7 +1088,7 @@ private fun CheckHistory(d: Doctor) {
 }
 
 @Composable
-private fun reportLanguage():String = Languages.choice.takeUnless { it=="auto" }
+internal fun reportLanguage():String = Languages.choice.takeUnless { it=="auto" }
     ?: androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
 
 @Composable

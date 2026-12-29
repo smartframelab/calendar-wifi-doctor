@@ -82,12 +82,37 @@ internal fun ReceiptReader(d:Doctor, close:()->Unit) {
     val photo=rememberLauncherForActivityResult(GetContent()) { uri ->
         if(uri?.scheme=="content") read(uri) else if(uri!=null) invalid=true
     }
+    val importFile=rememberLauncherForActivityResult(GetContent()) { uri ->
+        if(uri?.scheme=="content") {
+            preview=null
+            busy=true
+            scope.launch {
+                val value=withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                        val buffer=CharArray(DetailCode.MAX+1)
+                        var count=0
+                        while(count<buffer.size) {
+                            val n=reader.read(buffer,count,buffer.size-count)
+                            if(n<=0) break
+                            count+=n
+                        }
+                        String(buffer,0,count)
+                    } }.getOrNull()
+                }
+                if(d.diagnosticEpoch==epoch) review(value.orEmpty())
+                busy=false
+            }
+        }
+    }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp).imePadding(),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(tr("Import display result"),style=MaterialTheme.typography.headlineSmall)
             Text(tr("Run Display Check in the display browser or Android agent. Only use a code you just made on this display."))
             SelectionContainer { Text("smartframelab.com/tools/display-check/") }
+            TextButton({runCatching { importFile.launch("text/plain") }.onFailure {invalid=true}},enabled=!busy) {
+                Text(uiText("Import result file|导入结果文件|Importar archivo|Datei importieren|Dosya içe aktar"))
+            }
             ToolRow {
                 Button({
                     runCatching {

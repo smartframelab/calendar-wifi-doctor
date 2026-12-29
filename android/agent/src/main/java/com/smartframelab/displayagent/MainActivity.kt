@@ -66,6 +66,30 @@ private fun DisplayCheck() {
     val owner = view.findViewTreeLifecycleOwner()
     val manager = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     val scope = rememberCoroutineScope()
+    var pendingExpiry by remember { mutableLongStateOf(0L) }
+    var pending by remember { mutableStateOf("") }
+    var state by remember { mutableStateOf("") }
+    val save=androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val data=pending
+        val expiry=pendingExpiry
+        pending=""
+        if(uri?.scheme=="content" && data.isNotEmpty()) scope.launch {
+            state=withContext(Dispatchers.IO) {
+                runCatching {
+                    check(elapsedMillis()<expiry)
+                    requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { it.write(data.toByteArray()) }
+                    "✓"
+                }.getOrDefault("×")
+            }
+        }
+    }
+    fun export(code:String,expiresAt:Long) {
+        pending=code
+        pendingExpiry=expiresAt
+        runCatching { save.launch("display-check.txt") }.onFailure { state="×"; pending="" }
+    }
     var job by remember { mutableStateOf<Job?>(null) }
     var route by remember { mutableStateOf<Network?>(null) }
     var info by remember { mutableStateOf(context.deviceInfo(manager.activeNetwork)) }
@@ -176,6 +200,7 @@ private fun DisplayCheck() {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(resources.getString(R.string.progress) + " · $completed / 3")
                     }
+                    if (state.isNotEmpty()) Text("display-check.txt · $state")
                     if (message != 0) Text(resources.getString(message), color = MaterialTheme.colorScheme.error)
                     Button(onClick = { if (job == null) start() else stop() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(resources.getString(if (job == null) R.string.start else R.string.stop))
@@ -203,11 +228,11 @@ private fun DisplayCheck() {
                     }
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            ResultPanel(resources, result, Modifier.weight(1f))
+                            ResultPanel(resources, result, Modifier.weight(1f),::export)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { actions() }
                         }
                     } else {
-                        ResultPanel(resources, result, Modifier.fillMaxWidth())
+                        ResultPanel(resources, result, Modifier.fillMaxWidth(),::export)
                         actions()
                     }
                 }
@@ -275,7 +300,7 @@ private fun DeviceInfoPanel(res: Resources, info: DeviceInfo) {
 }
 
 @Composable
-private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier) {
+private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier, export:(String,Long)->Unit) {
     val remaining by produceState(600, result) {
         do {
             value = ((result.expiresAt - elapsedMillis() + 999L) / 1000L).coerceIn(0, 600).toInt()
@@ -301,6 +326,9 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier) {
                 if (detailed) Text("Includes model, system, storage and network metrics. No addresses.|含型号、系统、存储及网络指标，不含网络地址。|Incluye modelo, sistema, espacio y red sin direcciones.|Modell, System, Speicher und Netzwerte ohne Adressen.|Model, sistem, depolama ve ağ ölçümleri dahil. Adresler hariç.".localized(lang), style=MaterialTheme.typography.bodySmall)
             }
             val extra = result.extended?.takeIf { detailed }
+            TextButton({export(extra?.first ?: result.code,result.expiresAt)}) {
+                Text("Save result file|保存结果文件|Guardar archivo|Datei speichern|Dosyayı kaydet".localized(lang))
+            }
             (extra?.second ?: result.bitmap)?.let {
                 Image(it.asImageBitmap(), res.getString(R.string.qr), Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(1f),
                     filterQuality = FilterQuality.None)

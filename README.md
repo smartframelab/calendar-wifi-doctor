@@ -16,6 +16,19 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.10.0-dev · Check a display without installing anything on it
+
+**Check → Check display · IP or photo** compares the display’s network settings with the phone’s Wi-Fi subnet, gateway and DNS. Confirm the values first. A single, optional Ping checks the private IPv4 address you entered. The phone excludes itself, the gateway, network and broadcast addresses. A reply identifies a responding address. Confirm the physical display separately. A silent device may still be online.
+
+**Report** separates phone readings, confirmed display settings and interpretation. Pick the exact model in Devices for band guidance. For example, a 5 GHz phone can share a router with a 2.4 GHz display. Confirm the router offers a compatible network before changing settings.
+
+**Tools → USB & offline setup** is optional. USB host support alone cannot tell you whether a cable carries data. Keep the display on its normal power supply. Use its data port with the phone acting as USB host.
+
+1. If the manufacturer supports USB debugging, enable it on a display you control. Allow the phone to access the USB device. Check the product and interface list.
+2. Builds with a verified offline APK offer **Install or update Display Agent** for an ADB interface. Confirm on the phone and accept the one-time debugging prompt on the display. A new host key is generated for each attempt. Turn off debugging when finished. Direct installation is experimental and still needs a physical phone-to-display trial.
+3. Alternatively save the signed APK to removable storage, open it on the display and confirm the system installer. Manage removal from Android Settings on the display.
+4. In Display Agent choose **Save result file** while the result is fresh. On Android use **Tools → Import display result → Import result file** and review the preview. Transfer the text file on your own storage and delete it afterwards. The ten-minute acceptance window does not erase the file. The file may contain hardware details if you enabled them.
+
 ### Android 0.9.9-dev · Five-site check
 
 If your phone provides the hotspot, turn on **This phone hosts the hotspot** on the home screen. The setting survives a restart. Turn it off when you go back to home Wi-Fi. The phone checks its own uplink. Run **Check five sites** on Display Agent to see what the calendar can reach.
@@ -119,7 +132,7 @@ Preview the current report or the selected comparison separately. Tap the previe
 
 ## Display settings on Android 0.6.1
 
-Open **Tools → Read display settings**. Photograph the network page or select a screenshot. Keep passwords and QR codes out of view. Check the IPv4 address, gateway and DNS against the display before tapping **Confirm and check**. You can also type them in. Missing or conflicting labels stay blank. These checks explain common address problems without connecting to the display. Closing the sheet discards the values.
+Open **Tools → Read display settings**. Photograph the network page or select a screenshot. Keep passwords and QR codes out of view. Check the IPv4 address, gateway and DNS against the display before tapping **Confirm and check**. You can also type them in. Missing or conflicting labels stay blank. These checks explain common address problems before any optional Ping. Confirmed values stay in memory until the comparison is cleared or the network changes.
 
 The bundled [ML Kit recognizer](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) processes the image locally. Wi-Fi Doctor deletes its temporary camera copy after processing or cancellation. Your source image stays with your camera or photo provider. Images and addresses are excluded from reports. [ML Kit](https://developers.google.com/ml-kit/terms) may send usage and diagnostic data to Google. Debug builds include a sample image for trying the flow.
 
@@ -135,7 +148,11 @@ Open **Tools → Bluetooth services** beside the display. Put the display on its
 
 Only the first 64 distinct service IDs appear. No pairing, device connection, battery reading or Wi-Fi login takes place. The app keeps no device names, hardware addresses or service payloads from the scan. Closing the sheet or leaving the app clears the results. Service IDs stay out of reports. To verify the display actually receives updates, send a new photo or event.
 
-## Nearby Devices
+## LAN services
+
+On Android 0.10.0-dev, **Devices → LAN services** listens for HTTP, HTTPS and Cast announcements through DNS-SD. A standard SSDP request can also find UPnP root devices. Duplicate SSDP replies from one address collapse into one entry. The count is services, not unique displays. The app does not open announced links. Use the manual IP check if the display stays silent. Names and addresses remain local.
+
+### iOS and older Android builds
 
 Open **Check**, **Devices** or **Settings** and choose **Nearby Devices**. Connect the phone to the same Wi-Fi as the display. Tap **Start search** for a 15-second check. You can stop early or repeat the search after changing networks.
 
@@ -221,6 +238,8 @@ You can keep up to five timestamped check summaries in Settings. Turn history of
 No account, analytics SDK, password collection or background test. Each web request exposes ordinary connection metadata such as the source IP to the receiving service. Opening a model link passes its public name in `q`. The router sheet selects the public name on the page. The site and its normal web storage policies apply while browsing. No report answers are sent to the site. The iOS development build shares a phone summary, manual results, any confirmed imported summary, guidance and the tool URL. It omits the model name. The receiving app controls shared copies. Preferences use system defaults or private preferences, subject to platform backup rules.
 
 ## Build locally
+
+For an optional offline installer, pass `-PofflineAgentDir=/absolute/path/to/folder` to the Android Gradle build. The folder must contain only `DisplayAgent.apk`. Use the officially signed APK. The phone verifies the package name and pinned signing certificate before offering installation and again before transferring. The default build does not include the APK.
 
 - iOS. Open ios/WifiDoctor.xcodeproj in Xcode, select WifiDoctor and an iOS 17+ simulator. For a physical device, use a signing team and profile with the Access WiFi Information capability.
 - Android. Open android/ in Android Studio with SDK 36, a compatible bundled JDK and Gradle wrapper support. Set ANDROID_HOME or local.properties. The first build needs access to the Gradle, Google and Maven repositories.
@@ -319,6 +338,12 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.9.4 | Android | Open the selected provider’s public status page and compare delivery. |
 | 0.9.5 | Android and iOS | Review a limited summary before sharing. |
 | 0.9.6 | Android | Separate Display Agent APK for screens where installation is allowed. |
+| 0.9.7–0.9.10 | Android | Device details, sensors, five-site paths, microphone and camera availability. |
+| 0.10.0 | Android development | Phone-first diagnosis, USB Host and interface inventory. |
+| 0.10.1 | Preview in 0.10.0-dev | USB access and device details. Physical cable validation pending. |
+| 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
+| 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.0 | Partial | Compare the phone and screen bands and read separate results. Synchronized measurements remain open. |
 | Field validation | Open | [Run a multi-brand calendar and network test](docs/field-validation.md) before recommending these builds. |
 | 1.0 | Planned | Verify clean builds, data rights, security policy, privacy disclosures and signed distribution. |
 
