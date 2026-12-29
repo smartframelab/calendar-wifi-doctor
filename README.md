@@ -5,14 +5,16 @@
 [SmartFrameLab](https://smartframelab.com/) · [Web checker](https://smartframelab.com/tools/wifi-compatibility/) · [Hotspot guide](https://smartframelab.com/guides/digital-frame-wifi-hotspot/) · [Build locally](#build-locally) · [Roadmap](#roadmap)
 
 <p align="center">
-  <a href="docs/screenshots/android-home.webp"><img src="docs/screenshots/android-home.webp" width="31%" alt="Android Check with current Wi-Fi, a progress gauge and four quick tools"></a>
+  <a href="docs/screenshots/android-devices-011.webp"><img src="docs/screenshots/android-devices-011.webp" width="31%" alt="Devices showing a 10K1 calendar connected wirelessly and the USB option"></a>
   &nbsp;
-  <a href="docs/screenshots/ios-devices.webp"><img src="docs/screenshots/ios-devices.webp" width="31%" alt="iOS model list in dark mode with an alphabetical index"></a>
+  <a href="docs/screenshots/android-tools-011.webp"><img src="docs/screenshots/android-tools-011.webp" width="31%" alt="Tools with shortcuts for diagnostics, files, terminal, network and apps"></a>
   &nbsp;
-  <a href="docs/screenshots/android-hotspot.webp"><img src="docs/screenshots/android-hotspot.webp" width="31%" alt="Android hotspot host mode skips the phone probe and records delivery on the display"></a>
+  <a href="docs/screenshots/android-report-011.webp"><img src="docs/screenshots/android-report-011.webp" width="31%" alt="10K1 report showing Wi-Fi frequency, signal strength, link speed and clock difference"></a>
 </p>
 
-*Wi-Fi Doctor 0.3.0 on Android and iOS. Select an image to enlarge it.*
+**Devices → Tools → Report** on a Samsung Galaxy S23 Ultra connected to a 10K1 calendar. These screenshots show Android 0.11.11-dev with Display Agent 0.10.7-dev. The public downloads below are earlier versions.
+
+On this calendar, Android reported 2412 MHz and −31 dBm. The 86 Mbps link speed describes the local Wi-Fi connection. To check delivery, move an event and watch for the new time on the calendar. [Read a display report](https://smartframelab.com/guides/digital-frame-wifi-hotspot/#wifi-report) or [create a browser report](https://smartframelab.com/tools/wifi-compatibility/).
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
