@@ -16,6 +16,14 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.6-dev · Device tools
+
+**Tools** opens with shortcuts for portal diagnostics, files, terminal, device info, network and installed apps. Connect the display first. A USB connection still requires authorization on the display. The local test hotspot can be started separately.
+
+**Devices** has Wireless and USB tabs. Choose **View diagnostics** to inspect the display or **Update device** to review a Display Agent installation. This updates the companion app only. Firmware stays unchanged.
+
+On Display Agent 0.10.4-dev, use **Exit diagnostics** at the top of the display or **Tools → Exit display diagnostics** on the phone. Confirm to close the display app and stop new folder requests. The debugging connection remains available until you disconnect.
+
 ### Android 0.11.5-dev · Connected workspace
 
 Tap **View diagnostics** to open device info, network, apps, terminal and files. Closing the sheet leaves a compact connection summary. The terminal accepts typed diagnostic commands such as `wm size`, `uptime`, `getprop ro.product.model` and `pm list packages -3 com.example`. It previews the fixed command that will run. Package filtering happens on the phone. Only supported read operations are available in the terminal.
@@ -49,14 +57,14 @@ On your own display, enable Android Wireless debugging. In **Devices → Device 
 
 The phone reads the display’s Wi-Fi association, frequency, signal level, reported link rate, Android internet validation, clock offset and automatic time setting where supported. Link rate is not download speed. Android validation cannot prove calendar delivery. Unsupported readings stay unavailable. Report includes the live summary while connected.
 
-The phone APK includes the signed Display Agent 0.10.3-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
+The phone APK includes the signed Display Agent 0.10.4-dev. The connected screen offers install, update or same-version reinstall with a separate confirmation. A newer installed version cannot be downgraded. A failed bundle check disables installation. Use **Done** to return to the app, then **Disconnect** and disable debugging when finished.
 
 ### Android 0.11.0-dev · Follow one display
 
 **Check** shows the phone network and prioritizes a connected display. You can enter the IP, read a photo of network settings or look for local services. Android 0.11.3-dev removes manual photo and event delivery trials.
 
 - **Devices** offers connection options above the searchable catalog. Selecting a model takes you back. Use **Start with another display** to separate two units of the same model.
-- **Tools** groups network checks, ICS file checks and device access. Use the gear in the upper right for language, appearance, history and About.
+- **Tools** groups device tools, network checks and device access. Use the gear in the upper right for language, appearance, history and About.
 - **Report** collects network observations and any first activation results you recorded. Live address checks expire when the network changes.
 
 In 0.11.0-dev, tap **Done** after pairing to keep the session available across foreground tabs. Tap **Disconnect** to end it. Leaving the app, changing networks or leaving the connection sheet closed for five minutes ends the session. Only use this on a trusted network. The 0.11.0-dev build used an optional signed offline asset.
@@ -93,7 +101,7 @@ For library licenses and source links see [Notices](shared/Notices.txt). To repl
 1. If the manufacturer supports USB debugging, enable it on a display you control. Allow the phone to access the USB device. Check the product and interface list.
 2. Builds with a verified offline APK offer **Install or update Display Agent** for an ADB interface. Confirm on the phone and accept the one-time debugging prompt on the display. A new host key is generated for each attempt. Turn off debugging when finished. Direct installation is experimental and still needs a physical phone-to-display trial.
 3. Alternatively save the signed APK to removable storage, open it on the display and confirm the system installer. Manage removal from Android Settings on the display.
-4. In Display Agent choose **Save result file** while the result is fresh. On Android use **Tools → Calendar and display → Import display result → Import result file** and review the preview. Transfer the text file on your own storage and delete it afterwards. The ten-minute acceptance window does not erase the file. The file may contain hardware details if you enabled them.
+4. In Display Agent choose **Save result file** while the result is fresh. On Android use **Report → Import display result → Import result file** and review the preview. Transfer the text file on your own storage and delete it afterwards. The ten-minute acceptance window does not erase the file. The file may contain hardware details if you enabled them.
 
 ### Android 0.9.9-dev · Five-site check
 
@@ -410,6 +418,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.6 | Android development | Device tool shortcuts, Wireless and USB tabs, local and remote display exit. |
 | 0.11.5 | Android development | Compact device view, shared files, APK confirmation, typed checks and portal diagnostics. |
 | 0.11.4 | Android development | Connected device details, network diagnostics, searchable packages and read-only terminal. |
 | 0.11.3 | Android development | Network checks without calendar or photo delivery tasks. |

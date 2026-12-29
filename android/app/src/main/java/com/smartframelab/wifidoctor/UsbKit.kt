@@ -44,7 +44,7 @@ internal fun Context.bundledAgent(file:File):String {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun UsbKit(close:()->Unit) {
+@Composable internal fun UsbKit(route:String,close:()->Unit) {
     val context=LocalContext.current
     val manager=context.getSystemService(UsbManager::class.java)
     val lang=reportLanguage()
@@ -138,7 +138,7 @@ internal fun Context.bundledAgent(file:File):String {
                 }.distinct().joinToString(" · "))
                 if(manager?.hasPermission(device)==true) {
                     Text(listOfNotNull(device.manufacturerName,device.productName,device.version).joinToString(" · "))
-                    if(androidUsb(device)) key(device.deviceId,refresh) {
+                    if(route!="USB:update" && androidUsb(device)) key(device.deviceId,refresh) {
                         var snapshot by remember { mutableStateOf<DisplaySnapshot?>(null) }
                         val usbScope=rememberCoroutineScope()
                         suspend fun read(q:DisplayQuery):String {
@@ -162,7 +162,7 @@ internal fun Context.bundledAgent(file:File):String {
                             }
                         },enabled=!sending && !reading) { Text(uiText(diagnoseLabel)) }
                         snapshot?.let {
-                            DeviceConsole(it,files={ request ->
+                            DeviceConsole(it,start=toolIndex(route),files={ request ->
                                 check(!reading && !sending)
                                 reading=true
                                 try { context.usbSession(device) { transport -> transport.files(request) {} } }

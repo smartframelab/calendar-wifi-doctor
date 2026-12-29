@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFFFA5AE), onPrimary = Color.Black)
             else lightColorScheme(primary = Color(0xFFC30021), background = Color(0xFFF4F4F7), surface = Color.White)
-            MaterialTheme(colorScheme = colors) { DisplayCheck() }
+            MaterialTheme(colorScheme = colors) { ExitHeader(this@MainActivity) { DisplayCheck() } }
         }
     }
 }
@@ -423,7 +423,7 @@ class PortalActivity : ComponentActivity() {
                 failed=info==null
             }
             MaterialTheme(colorScheme=if(isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(primary=Color(0xffbc1424))) {
-                Surface(Modifier.fillMaxSize()) {
+                ExitHeader(ctx) { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
                         verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text("SmartFrameLab · "+portalTitle.localized(lang),style=MaterialTheme.typography.headlineSmall)
@@ -441,8 +441,36 @@ class PortalActivity : ComponentActivity() {
                         if(failed) Text(res.getString(R.string.unknown))
                         info?.let { DeviceInfoPanel(res,it) }
                     }
+                    }
                 }
             }
+        }
+    }
+}
+
+private fun exitDisplay(activity:android.app.Activity) {
+    activity.getSystemService(android.app.ActivityManager::class.java).appTasks.forEach { task ->
+        runCatching { task.finishAndRemoveTask() }
+    }
+    activity.finish()
+}
+
+class ExitActivity : android.app.Activity() {
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        exitDisplay(this)
+    }
+}
+
+@Composable internal fun ExitHeader(activity:android.app.Activity,body:@Composable ()->Unit) {
+    val lang=activity.getSharedPreferences("display-agent",Context.MODE_PRIVATE)
+        .getString("language","").orEmpty().ifBlank { LocalConfiguration.current.locales[0].language }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.safeDrawingPadding()) {
+            TextButton({exitDisplay(activity)},Modifier.align(Alignment.End).padding(horizontal=12.dp)) {
+                Text("Exit diagnostics|退出诊断|Salir del diagnóstico|Diagnose beenden|Tanıdan çık".localized(lang))
+            }
+            Box(Modifier.weight(1f)) { body() }
         }
     }
 }

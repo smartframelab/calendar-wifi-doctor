@@ -465,6 +465,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                                 DeviceReadings(device)
                                 WirelessActions(d)
                             } }
+                            TextButton({d.sheet="Receipt"}) { Text(tr("Import display result")) }
                             d.receipt?.let { sample ->
                                 Panel {
                                     Text(sample.description(showRadio=true))

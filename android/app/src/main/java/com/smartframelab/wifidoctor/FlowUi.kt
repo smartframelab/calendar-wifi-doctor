@@ -113,30 +113,36 @@ internal fun WirelessInfo.actionLabel()=when {
     }
 }
 
+private const val viewDevice="View diagnostics|查看诊断|Ver diagnóstico|Diagnose öffnen|Tanıyı aç"
+private const val updateDevice="Update device|更新设备|Actualizar equipo|Gerät aktualisieren|Cihazı güncelle"
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun ConnectionChoices(d:Doctor) {
-    if(d.linked!=null) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-            Text(uiText(wirelessTitle)+" ✓",Modifier.weight(1f))
-            TextButton({d.sheet="USB"}) { Text("USB") }
-            Button({d.sheet="Wireless"}) { Text(uiText("View diagnostics|查看诊断|Ver diagnóstico|Diagnose anzeigen|Tanıyı görüntüle")) }
+    val usb=d.usbDisplay
+    val linked=d.linked
+    val first=usbFirst(linked!=null,usb!=null)
+    var useUsb by remember(first,linked!=null) { mutableStateOf(first) }
+    val order=listOf(first,!first)
+    PrimaryTabRow(selectedTabIndex=order.indexOf(useUsb),containerColor=androidx.compose.ui.graphics.Color.Transparent) {
+        order.forEach { isUsb ->
+            val name=if(isUsb) "USB" else uiText(wirelessTitle)
+            Tab(selected=useUsb==isUsb,onClick={useUsb=isUsb},text={
+                Text(name+if(!isUsb && linked!=null) " ✓" else "")
+            })
         }
+    }
+    if(useUsb) {
+        Text(usb ?: uiText("Connect the display to this phone by USB.|请用数据线将日历直接连接到手机。|Conecta la pantalla al móvil por USB.|Display per USB mit dem Telefon verbinden.|Ekranı USB ile bağlayın."))
+    }
+    if(!useUsb && linked==null) {
+        WirelessActions(d)
         return
     }
-    Heading(uiText(diagnosticTitle))
-    val usb=d.usbDisplay
-    val preferUsb=usbFirst(d.linked!=null,usb!=null)
-    var selectUsb by remember(preferUsb,d.linked!=null) { mutableStateOf(preferUsb) }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        for(isUsb in listOf(preferUsb,!preferUsb)) {
-            val label=if(isUsb) "USB" else uiText(wirelessTitle)
-            val present=if(isUsb) usb!=null else d.linked!=null
-            FilterChip(selected=selectUsb==isUsb,onClick={selectUsb=isUsb},border=null,
-                shape=RoundedCornerShape(20.dp),label={Text(label+if(present && !isUsb) " ✓" else "")},
-                colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.background))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Button({d.sheet=if(useUsb) "USB" else "Wireless"},Modifier.weight(1f)) { Text(uiText(viewDevice)) }
+        FilledTonalButton({d.sheet=if(useUsb) "USB:update" else "Wireless:update"},Modifier.weight(1f),
+            enabled=if(useUsb) usb!=null else linked?.let { it.current || it.canInstall }==true) {
+            Text(uiText(updateDevice))
         }
     }
-    if(selectUsb) {
-        Text(usb ?: uiText("Connect the display to this phone by USB.|请用数据线将日历直接连接到手机。|Conecta la pantalla al móvil por USB.|Display per USB mit dem Telefon verbinden.|Ekranı USB ile telefona bağlayın."))
-        Button({d.sheet="USB"},Modifier.fillMaxWidth()) { Text(uiText(usbTitle)) }
-    } else WirelessActions(d)
 }

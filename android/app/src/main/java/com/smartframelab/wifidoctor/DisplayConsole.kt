@@ -30,6 +30,7 @@ internal enum class DisplayQuery(val command:String) {
     Disk("df -h /data"),
     Ram("free -m"),
     OpenPortal("am start -W -n com.smartframelab.displayagent/.PortalActivity"),
+    ExitDisplay("am start -n com.smartframelab.displayagent/.ExitActivity"),
     Overview("");
 
     val script:String get() = if(this==Overview)
@@ -127,7 +128,7 @@ internal fun typedCheck(text:String):TypedCheck? {
         "dumpsys sensorservice" -> DisplayQuery.Sensors
         "dumpsys connectivity" -> DisplayQuery.Internet
         else -> DisplayQuery.entries.firstOrNull {
-            it !in listOf(DisplayQuery.OpenPortal,DisplayQuery.Overview) && it.command==cmd
+            it.ordinal<DisplayQuery.OpenPortal.ordinal && it.command==cmd
         }
     }
     return selected?.let { TypedCheck(it) }

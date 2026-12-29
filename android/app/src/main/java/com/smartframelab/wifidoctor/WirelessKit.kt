@@ -212,6 +212,9 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
         }
     }
     if(!visible) return
+    LaunchedEffect(d.sheet) {
+        if(d.sheet=="Wireless:update" && info!=null && !busy) confirm=true
+    }
     val installLabel=uiText(info?.actionLabel() ?: "Install or update|安装或更新|Instalar o actualizar|Installieren oder aktualisieren|Yükle veya güncelle")
     val end=uiText("Disconnect|断开连接|Desconectar|Trennen|Bağlantıyı kes")
     if(confirm && info!=null) AlertDialog(onDismissRequest={confirm=false}, title={Text(installLabel)},
@@ -257,7 +260,7 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
                 val active=session
                 if(active!=null && !busy) key(active) {
                     DeviceConsole(DisplaySnapshot(result.facts,requireNotNull(result.health)),
-                        files={ request -> runInterruptible(Dispatchers.IO) { active.files(request) } },
+                        start=toolIndex(d.sheet),files={ request -> runInterruptible(Dispatchers.IO) { active.files(request) } },
                         picking={ picking=it }) { q ->
                         runInterruptible(Dispatchers.IO) { active.query(q) }
                     }

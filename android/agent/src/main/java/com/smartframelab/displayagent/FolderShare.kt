@@ -66,7 +66,7 @@ class FolderActivity:ComponentActivity() {
                     shared=true
                 }
             }
-            MaterialTheme {
+            MaterialTheme { ExitHeader(this@FolderActivity) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                         Text("SmartFrameLab · "+ "Files|文件管理|Archivos|Dateien|Dosyalar".localized(lang),style=MaterialTheme.typography.headlineMedium)
@@ -77,6 +77,7 @@ class FolderActivity:ComponentActivity() {
                     }
                 }
             }
+        }
         }
     }
 }

@@ -14,3 +14,13 @@ internal fun List<Page>.visit(page:Page):List<Page> = when {
 }
 
 internal fun usbFirst(wirelessConnected:Boolean,usbAttached:Boolean)=usbAttached && !wirelessConnected
+
+internal fun toolIndex(route:String)=route.substringAfter(':',"").toIntOrNull()?.takeIf { it in 0..6 } ?: 0
+internal fun toolRoute(index:Int,wireless:Boolean,usb:Boolean):String? {
+    require(index in 0..6)
+    return when {
+        wireless -> "Wireless:$index"
+        usb -> "USB:$index"
+        else -> null
+    }
+}

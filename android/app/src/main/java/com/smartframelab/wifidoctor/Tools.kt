@@ -41,12 +41,11 @@ internal fun Tools(d: Doctor) {
             }
         }
     }
+    DeviceShortcuts(d)
     group(0,uiText("Network checks|网络诊断|Diagnóstico de red|Netzwerkdiagnose|Ağ tanısı"),
         tr("Connection stability")+" · "+tr("API test"),listOf(
         tr("Network details") to "Network",tr("Service status") to "Health",tr("API test") to "Service",
         tr("Connection stability") to "Stability",tr("Nearby Wi-Fi") to "Environment",tr("Compare locations") to "Placement"))
-    group(1,tr("Calendar and display"),"ICS · "+tr("Import display result"),listOf(
-        tr("Check an ICS file") to "ICS",tr("Import display result") to "Receipt"))
     group(2,uiText("Device access|设备连接与维护|Acceso al dispositivo|Gerätezugriff|Cihaz erişimi"),
         uiText(wirelessTitle)+" · USB · Bluetooth",listOf(
         uiText(diagnosticTitle) to "Devices",tr("Bluetooth services") to "BLE"))
@@ -62,7 +61,7 @@ internal fun Tools(d: Doctor) {
     else if (sheet == "Receipt") ReceiptReader(d) { d.sheet="" }
     else if (sheet == "Health") ServiceHealth(d) { d.sheet="" }
     else if (sheet == "Stability") Stability(d) { d.sheet="" }
-    else if (sheet == "USB") UsbKit { d.sheet="" }
+    else if (sheet == "USB" || sheet.startsWith("USB:")) UsbKit(sheet) { d.sheet="" }
     else if (sheet == "Display") DisplayReader(d) { d.sheet = "" }
     else if (sheet == "BLE") BluetoothCheck { d.sheet = "" }
     else if (sheet == "Placement") Placement(d) { d.sheet = "" }
@@ -135,4 +134,62 @@ private fun SignalPanel(d: Doctor) {
         Text(tr("Stand beside the display. A less negative reading means a stronger signal at this phone."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+internal const val exitDisplayLabel="Exit display diagnostics|退出日历端|Cerrar diagnóstico|Diagnose beenden|Tanıdan çık"
+
+@Composable private fun DeviceShortcuts(d:Doctor) {
+    val wireless=d.linked!=null
+    val usb=d.usbDisplay!=null
+    val labels=sections+"Portal diagnostics|认证诊断|Portal|Portaldiagnose|Portal tanısı"
+    val icons=listOf(R.drawable.tool_display,R.drawable.tool_network,R.drawable.tool_apps,
+        R.drawable.tool_terminal,R.drawable.tool_files,R.drawable.tool_portal)
+    val colors=MaterialTheme.colorScheme
+    Panel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text(uiText("Device tools|设备工具|Herramientas|Gerätewerkzeuge|Cihaz araçları"),
+                Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+            TextButton({d.go(Page.DEVICES)}) {
+                Text(when {
+                    wireless -> uiText(wirelessTitle)+" ✓"
+                    usb -> "USB ›"
+                    else -> uiText("Connect device|连接设备|Conectar|Verbinden|Bağlan")+" ›"
+                })
+            }
+        }
+        if(!wireless) Text(if(usb) uiText("Authorize USB on the display to proceed.|请在日历上确认 USB 调试授权。|Autoriza USB.|USB am Display erlauben.|USB iznini onaylayın.")
+            else uiText("Connect via wireless debugging or USB to use these tools.|连接无线调试或 USB 后即可使用。|Conecta por Wi-Fi o USB.|Über WLAN oder USB verbinden.|Wi-Fi veya USB ile bağlanın."),
+            style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+        BoxWithConstraints {
+            val count=when {
+                maxWidth>=600.dp -> 6
+                maxWidth>=270.dp -> 3
+                else -> 2
+            }
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                listOf(5,4,3,0,1,2).chunked(count).forEach { row ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        row.forEach { i ->
+                            val route=toolRoute(i,wireless,usb)
+                            Surface(onClick={route?.let {d.sheet=it}},enabled=route!=null,
+                                modifier=Modifier.weight(1f),shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                                color=colors.surfaceContainerLow) {
+                                Column(Modifier.padding(horizontal=4.dp,vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Icon(androidx.compose.ui.res.painterResource(icons[i]),null,Modifier.size(24.dp),
+                                        tint=if(route==null) colors.outline else colors.primary)
+                                    Text(uiText(labels[i]),style=MaterialTheme.typography.labelLarge,
+                                        textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+                                        color=if(route==null) colors.onSurfaceVariant else colors.onSurface)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val exit=toolRoute(6,wireless,usb)
+        if(exit!=null) TextButton({d.sheet=exit}) { Text(uiText(exitDisplayLabel)) }
+    }
+    PortalHotspot(d)
 }

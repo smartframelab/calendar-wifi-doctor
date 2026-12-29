@@ -10,7 +10,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
-private val sections=listOf(
+internal val sections=listOf(
     "Device info|设备信息|Dispositivo|Gerät|Cihaz",
     "Network|网络诊断|Red|Netzwerk|Ağ",
     "Apps|已装应用|Apps|Apps|Uygulamalar",
@@ -26,6 +26,10 @@ private val sections=listOf(
 }
 
 @Composable internal fun DeviceConsole(snapshot:DisplaySnapshot,start:Int=0,files:RequestFiles,picking:(Boolean)->Unit={},query:suspend (DisplayQuery)->String) {
+    if(start==5 || start==6) {
+        OpenDisplayPortal(snapshot.facts[Fact.Model] ?: "Android",query,exit=start==6,show=true)
+        return
+    }
     var index by remember(start) { mutableIntStateOf(start) }
     ConsoleTabs(index) { index=it }
     if(index==0) OpenDisplayPortal(snapshot.facts[Fact.Model] ?: "Android",query)
@@ -119,23 +123,23 @@ private val sections=listOf(
     }
 }
 
-@Composable private fun OpenDisplayPortal(model:String,query:suspend (DisplayQuery)->String) {
+@Composable private fun OpenDisplayPortal(model:String,query:suspend (DisplayQuery)->String,exit:Boolean=false,show:Boolean=false) {
     val scope=rememberCoroutineScope()
-    var pending by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(show) }
     var running by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val label=uiText("Open portal diagnostics on display|在设备上打开认证页诊断|Abrir diagnóstico en pantalla|Portaldiagnose am Display öffnen|Portal tanısını ekranda aç")
+    val label=if(exit) uiText(exitDisplayLabel) else uiText("Open portal diagnostics on display|在设备上打开认证页诊断|Abrir diagnóstico en pantalla|Portaldiagnose am Display öffnen|Portal tanısını ekranda aç")
     OutlinedButton({pending=true},enabled=!running) { Text(label) }
     if(message.isNotBlank()) Text(uiText(message))
     if(pending) AlertDialog(onDismissRequest={pending=false},title={Text(model)},text={
-        Text(uiText("Opens SmartFrameLab on this display. Approve permissions there. Requires Display Agent 0.10.3 or later.|将在这台设备上打开 SmartFrameLab，权限需在设备上确认。需安装日历端 0.10.3 或更高版本。|Autoriza en la pantalla. Requiere Display Agent 0.10.3+.|Am Display bestätigen. Display Agent 0.10.3+ erforderlich.|Ekranda onaylayın. Display Agent 0.10.3+ gerekir."))
+        Text(if(exit) uiText("Close diagnostics and stop folder sharing on this display? The phone stays connected. Requires version 0.10.4 or later.|退出这台日历上的诊断并停止文件共享？手机连接会保留。需日历端 0.10.4 或更高版本。|¿Cerrar el diagnóstico y la carpeta compartida? El móvil sigue conectado.|Diagnose und Freigabe beenden? Das Telefon bleibt verbunden.|Tanı ve paylaşım kapatılsın mı? Telefon bağlı kalır.") else uiText("Opens SmartFrameLab on this display. Approve permissions there. Requires Display Agent 0.10.3 or later.|将在这台设备上打开 SmartFrameLab，权限需在设备上确认。需安装日历端 0.10.3 或更高版本。|Autoriza en la pantalla. Requiere Display Agent 0.10.3+.|Am Display bestätigen. Display Agent 0.10.3+ erforderlich.|Ekranda onaylayın. Display Agent 0.10.3+ gerekir."))
     },dismissButton={TextButton({pending=false}) { Text(tr("Cancel")) }},confirmButton={
         Button({
             pending=false;running=true;message=""
             scope.launch {
                 try {
-                    val response=withTimeout(55000) { query(DisplayQuery.OpenPortal) }
-                    check("Status: ok" in response && "Error" !in response)
+                    val response=withTimeout(55000) { query(if(exit) DisplayQuery.ExitDisplay else DisplayQuery.OpenPortal) }
+                    check("Error" !in response && "Exception" !in response && (if(exit) "Starting: Intent" in response else "Status: ok" in response))
                     message="Check the display.|请查看设备屏幕。|Mira la pantalla.|Display prüfen.|Ekranı kontrol edin."
                 } catch(e:Exception) {
                     ensureActive()
