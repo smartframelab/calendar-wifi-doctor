@@ -10,6 +10,13 @@ class AgentTransportTest {
         override fun read(size:Int)=pending.next().also { require(it.size==size) }
         override fun write(bytes:ByteArray) { sent.add(bytes) }
     }
+    @Test fun readOnlyQueryAcknowledgesDataAndClose() {
+        val wire=Wire(Packet("CNXN",0x1000000,4096),Packet("OKAY",7,1),
+            Packet("WRTE",7,1,"123".toByteArray()),Packet("CLSE",7,1))
+        assertEquals("123",AgentTransport(wire).query(DisplayQuery.Clock) {})
+        assertTrue(wire.sent.any { String(it).startsWith("exec:date +%s") })
+        assertFalse(wire.sent.any { String(it).contains("install") })
+    }
     @Test fun explicitAuthorizationAndInstallerAck() {
         val token=Packet("AUTH",1,0,ByteArray(20))
         val wire=Wire(token,token,Packet("CNXN",0x1000000,4096),Packet("OKAY",7,1),

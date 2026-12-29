@@ -253,6 +253,13 @@ internal const val forgetLabel="Forget display|忘记设备|Olvidar dispositivo|
             }
             info?.let { result ->
                 DeviceReadings(result)
+                val active=session
+                if(active!=null && !busy) key(active) {
+                    DeviceConsole(DisplaySnapshot(result.facts,requireNotNull(result.health)),
+                        d.sheet.removePrefix("WirelessTab").toIntOrNull() ?: 0) { q ->
+                        runInterruptible(Dispatchers.IO) { active.query(q) }
+                    }
+                }
                 Button({runStep()},Modifier.fillMaxWidth(),enabled=!busy) { Text(uiText(diagnoseLabel)) }
                 if(result.canInstall || result.current) FilledTonalButton({confirm=true},Modifier.fillMaxWidth(),enabled=!busy) {
                     Text("$installLabel · ${result.version}")

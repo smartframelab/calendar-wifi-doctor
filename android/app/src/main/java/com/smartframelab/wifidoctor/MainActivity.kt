@@ -463,6 +463,7 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
 
                             d.linked?.let { device -> Panel {
                                 DeviceReadings(device)
+                                ConsoleTabs(-1) { d.sheet="WirelessTab$it" }
                             } }
                             d.receipt?.let { sample ->
                                 Panel {
@@ -692,7 +693,7 @@ private fun openLink(context: Context, url: String) {
     }
 }
 
-@Composable private fun CopyLine(value:String) {
+@Composable internal fun CopyLine(value:String) {
     val context=LocalContext.current
     Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clickable(onClickLabel=tr("Copy")) {
         val clip=ClipData.newPlainText("Wi-Fi Doctor",value)

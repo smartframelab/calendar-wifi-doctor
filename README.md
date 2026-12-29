@@ -16,6 +16,15 @@
 
 **[Wi-Fi Doctor 0.8.0](https://github.com/smartframelab/calendar-wifi-doctor/releases/latest)** · Regular Android download · [iOS 17+ source](ios/)
 
+### Android 0.11.4-dev · Inspect a connected display
+
+Open **Devices → Device diagnostics**. Wireless pairing and connection start the first check. For USB, grant the phone USB access, choose **Check display now** and approve debugging on the display. Each USB request may prompt again. These checks work without installing Display Agent.
+
+- **Device info** shows Android build details, screen mode, available memory and storage, battery status and hardware. A feature declaration alone does not prove that a camera, microphone or sensor works. Imported display self-checks remain separate.
+- **Network** shows available radio, link, internet validation and clock readings from the display. Android validation cannot establish whether a particular service is working.
+- **Apps** reads package names and version codes on demand. Switch between user and system packages and search by package name. Firmware and Android user profiles affect which packages are visible.
+- **Terminal** previews a fixed read-only command. Tap **Run command** and tap the output to copy it. Package lists and raw command output stay out of shared reports. Close the panel to discard them. Use only on a device you control.
+
 ### Android 0.11.2-dev · Device diagnostics
 
 Open **Devices → Device diagnostics**. A live wireless connection comes first. If the phone detects a USB debugging interface and there is no live wireless connection, USB comes first. You can switch between Wireless and USB. A cable alone does not grant permission. Connect the display directly to a USB host phone and approve access when prompted.
@@ -391,6 +400,7 @@ Android leads the diagnostic work. The native iOS app keeps its own navigation a
 | 0.10.1 | Android development | Wireless pairing, model and Agent version checks. USB access and device details. Physical cable validation pending. |
 | 0.10.2 | Experimental | Signed offline install and update. On-device version comparison and managed removal remain open. |
 | 0.10.3 | Partial | Agent result file handoff via removable storage. Automatic USB return remains open. |
+| 0.11.4 | Android development | Connected device details, network diagnostics, searchable packages and read-only terminal. |
 | 0.11.3 | Android development | Network checks without calendar or photo delivery tasks. |
 | 0.11.2 | Android development | Device diagnostics, connected-first transport selection and optional wireless reconnection. |
 | 0.11.1 | Android development | Built-in signed Agent, explicit reinstall and wireless display diagnostics. |

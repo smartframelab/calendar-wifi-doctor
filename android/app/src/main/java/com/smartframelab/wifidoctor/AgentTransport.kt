@@ -65,14 +65,13 @@ internal data class Packet(val tag:String,val a:Int,val b:Int,val body:ByteArray
     }
 }
 
-// No interactive command input. The only remote operation is the Android package installer.
+// Only fixed diagnostic requests and the separately confirmed package installer.
 internal class AgentTransport(private val io:AgentWire) {
     private fun send(tag:String,a:Int,b:Int,body:ByteArray=byteArrayOf()) {
         io.write(Packet(tag,a,b,body).header())
         if(body.isNotEmpty()) io.write(body)
     }
-    fun install(apk:InputStream,size:Long,progress:(Int)->Unit):Boolean {
-        require(size in 1..64L*1024*1024)
+    private fun authorize(progress:(Int)->Unit) {
         val identity=UsbIdentity()
         send("CNXN",0x01000000,4096,"host::\u0000".toByteArray())
         var reply=Packet.receive(io)
@@ -86,6 +85,35 @@ internal class AgentTransport(private val io:AgentWire) {
             }
         }
         check(reply.tag=="CNXN" && reply.b>=4096)
+    }
+    fun query(item:DisplayQuery,progress:(Int)->Unit):String {
+        authorize(progress)
+        send("OPEN",1,0,("exec:"+item.script+"\u0000").toByteArray())
+        val open=Packet.receive(io)
+        check(open.tag=="OKAY" && open.b==1 && open.a>0)
+        val bytes=java.io.ByteArrayOutputStream()
+        repeat(1024) {
+            val packet=Packet.receive(io)
+            check(packet.a==open.a && packet.b==1)
+            when(packet.tag) {
+                "WRTE" -> {
+                    check(bytes.size()+packet.body.size<=item.limit)
+                    bytes.write(packet.body)
+                    send("OKAY",1,open.a)
+                }
+                "CLSE" -> {
+                    send("CLSE",1,open.a)
+                    return bytes.toString("UTF-8").trim()
+                }
+                else -> error("Invalid diagnostic response")
+            }
+        }
+        error("Response too long")
+    }
+
+    fun install(apk:InputStream,size:Long,progress:(Int)->Unit):Boolean {
+        require(size in 1..64L*1024*1024)
+        authorize(progress)
         send("OPEN",1,0,"exec:cmd package install -r -S $size\u0000".toByteArray())
         val open=Packet.receive(io)
         check(open.tag=="OKAY" && open.b==1 && open.a>0)

@@ -21,7 +21,7 @@ internal fun agentCode(line:String):Long? {
 }
 
 internal data class WirelessInfo(val model:String,val android:String,val installed:Long?,
-                                 val bundled:Long?,val version:String?,val health:DisplayHealth?=null) {
+                                 val bundled:Long?,val version:String?,val health:DisplayHealth?=null,val facts:Map<Fact,String> = emptyMap()) {
     val current get()=bundled!=null && installed==bundled
     val canInstall get() = bundled!=null && (installed==null || installed<bundled)
 }
@@ -38,7 +38,7 @@ internal class WirelessSession(
         setThrowOnUnauthorised(true)
     }
 
-    private fun response(request:String, apk:File?=null):String = openStream("exec:$request").use { stream ->
+    private fun response(request:String, apk:File?=null,limit:Int=4096):String = openStream("exec:$request").use { stream ->
         val buffer=ByteArray(16384)
         apk?.inputStream()?.use { input ->
             while(true) {
@@ -48,21 +48,11 @@ internal class WirelessSession(
             }
             stream.flush()
         }
-        readWirelessReply({ stream.isClosed && isConnected }) { stream.read(it,0,it.size) }
+        readWirelessReply({ stream.isClosed && isConnected },limit) { stream.read(it,0,it.size) }
     }
 
     private fun installed()=parseAgentReply(response("cmd package list packages --show-versioncode com.smartframelab.displayagent && echo SFL_DONE"))
-    private fun diagnose():DisplayHealth {
-        fun optional(command:String)=try { response(command) } catch(e:java.io.IOException) {
-            if(!isConnected || Thread.currentThread().isInterrupted) throw e
-            ""
-        }
-        val wifi=optional("cmd wifi status | grep -oE 'Wifi is (enabled|disabled|not connected|connected to)|Supplicant state: [A-Z_]+|RSSI: -?[0-9]+|Frequency: [0-9]+|Link speed: [0-9]+'")
-        val caps=optional("dumpsys connectivity | grep 'NetworkAgentInfo.*WIFI.*state: CONNECTED/' | grep -oE 'Capabilities: [A-Z0-9_&]+'")
-        val auto=optional("settings get global auto_time")
-        val time=optional("date +%s")
-        return displayHealth(wifi,caps,time,auto,System.currentTimeMillis()/1000)
-    }
+    fun query(item:DisplayQuery)=response(item.script,limit=item.limit)
 
     @Suppress("DEPRECATION")
     fun inspect(context:Context):WirelessInfo {
@@ -75,7 +65,8 @@ internal class WirelessSession(
             val version=runCatching { context.bundledAgent(file) }.getOrNull()
             val info=version?.let { context.packageManager.getPackageArchiveInfo(file.path,0) }
             val bundled=info?.let { if(Build.VERSION.SDK_INT>=28) it.longVersionCode else it.versionCode.toLong() }
-            WirelessInfo(model,release,code,bundled,version,diagnose())
+            val snapshot=parseSnapshot(query(DisplayQuery.Overview))
+            WirelessInfo(model,release,code,bundled,version,snapshot.health,snapshot.facts)
         } finally { file.delete() }
     }
 
@@ -91,7 +82,7 @@ internal class WirelessSession(
 }
 
 // libadb 3.1.1 reports a remote close either as EOF or an IOException after data.
-internal fun readWirelessReply(remoteClosed:()->Boolean,read:(ByteArray)->Int):String {
+internal fun readWirelessReply(remoteClosed:()->Boolean,limit:Int=4096,read:(ByteArray)->Int):String {
     val buffer=ByteArray(4096)
     val out=ByteArrayOutputStream()
     while(true) {
@@ -100,7 +91,7 @@ internal fun readWirelessReply(remoteClosed:()->Boolean,read:(ByteArray)->Int):S
             throw e
         }
         if(n<=0) break
-        check(n<=buffer.size-out.size())
+        check(n<=buffer.size && n<=limit-out.size())
         out.write(buffer,0,n)
     }
     return out.toString("UTF-8").trim()

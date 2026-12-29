@@ -53,6 +53,7 @@ internal fun Context.bundledAgent(file:File):String {
     var status by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     var selected by remember { mutableStateOf<android.hardware.usb.UsbDevice?>(null) }
+    var reading by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     val bundled=remember { context.assets.list("")?.contains("DisplayAgent.apk")==true }
     var verified by remember { mutableStateOf("") }
@@ -116,7 +117,7 @@ internal fun Context.bundledAgent(file:File):String {
             }
         }
     }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true)) {
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(true),properties=ModalBottomSheetProperties(securePolicy=androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Heading(uiText(diagnosticTitle)+" · USB")
             if(bundled) Text("Display Agent · "+when(verified) {
@@ -137,10 +138,35 @@ internal fun Context.bundledAgent(file:File):String {
                 }.distinct().joinToString(" · "))
                 if(manager?.hasPermission(device)==true) {
                     Text(listOfNotNull(device.manufacturerName,device.productName,device.version).joinToString(" · "))
+                    if(androidUsb(device)) key(device.deviceId,refresh) {
+                        var snapshot by remember { mutableStateOf<DisplaySnapshot?>(null) }
+                        val usbScope=rememberCoroutineScope()
+                        suspend fun read(q:DisplayQuery):String {
+                            check(!reading && !sending)
+                            reading=true
+                            status="USB …"
+                            try {
+                                return context.usbSession(device) { transport ->
+                                    transport.query(q) {
+                                        status="Allow USB debugging on the display|请在日历端允许 USB 调试|Autoriza la depuración USB|USB-Debugging erlauben|USB hata ayıklamaya izin verin".localized(lang)
+                                    }
+                                }
+                            } finally { reading=false;status="" }
+                        }
+                        Button({
+                            usbScope.launch {
+                                snapshot=null
+                                try { snapshot=parseSnapshot(read(DisplayQuery.Overview)) }
+                                catch(e:CancellationException) { throw e }
+                                catch(_:Exception) { status=tr("Unavailable") }
+                            }
+                        },enabled=!sending && !reading) { Text(uiText(diagnoseLabel)) }
+                        snapshot?.let { DeviceConsole(it) { q -> read(q) } }
+                    }
                     if(verified !in listOf("","×") && (0 until device.interfaceCount).any { i ->
                         val f=device.getInterface(i)
                         interfaceName(f.interfaceClass,f.interfaceSubclass,f.interfaceProtocol)=="ADB"
-                    }) Button({selected=device},enabled=!sending) {Text(install)}
+                    }) Button({selected=device},enabled=!sending && !reading) {Text(install)}
                 } else TextButton({
                     runCatching { manager?.requestPermission(device,PendingIntent.getBroadcast(context,device.deviceId,
                         Intent(action).setPackage(context.packageName),PendingIntent.FLAG_IMMUTABLE)) }
@@ -162,44 +188,13 @@ internal fun Context.bundledAgent(file:File):String {
 
 private suspend fun Context.sendAgent(device:android.hardware.usb.UsbDevice,onProgress:(Int)->Unit) =
     withContext(Dispatchers.IO) {
-        val manager=getSystemService(UsbManager::class.java)
         val file=File.createTempFile("install-", ".apk",cacheDir)
         try {
             val version=bundledAgent(file)
-            check(manager.hasPermission(device))
-            val iface=(0 until device.interfaceCount).map(device::getInterface).single {
-                interfaceName(it.interfaceClass,it.interfaceSubclass,it.interfaceProtocol)=="ADB"
+            usbSession(device) { transport ->
+                check(file.inputStream().use { transport.install(it,file.length(),onProgress) })
             }
-            val bulk=(0 until iface.endpointCount).map(iface::getEndpoint).filter { it.type==2 }
-            val input=bulk.single { it.direction==128 }
-            val output=bulk.single { it.direction==0 }
-            val job=coroutineContext.job
-            val connection=requireNotNull(manager.openDevice(device))
-            try {
-                check(connection.claimInterface(iface,false))
-                val wire=object:AgentWire {
-                    override fun write(bytes:ByteArray) {
-                        job.ensureActive()
-                        check(connection.bulkTransfer(output,bytes,bytes.size,5000)==bytes.size)
-                    }
-                    override fun read(size:Int):ByteArray {
-                        val bytes=ByteArray(size)
-                        var offset=0
-                        while(offset<size) {
-                            job.ensureActive()
-                            val n=connection.bulkTransfer(input,bytes,offset,size-offset,45000)
-                            check(n>0)
-                            offset+=n
-                        }
-                        return bytes
-                    }
-                }
-                check(file.inputStream().use { AgentTransport(wire).install(it,file.length(),onProgress) })
-                version
-            } finally {
-                runCatching { connection.releaseInterface(iface) }
-                connection.close()
-            }
+            version
         } finally { file.delete() }
     }
 
@@ -234,3 +229,41 @@ internal fun androidUsb(device:android.hardware.usb.UsbDevice) =
         onDispose { context.unregisterReceiver(receiver) }
     }
 }
+
+private suspend fun <T> Context.usbSession(device:android.hardware.usb.UsbDevice,block:(AgentTransport)->T):T =
+    withContext(Dispatchers.IO) {
+        val manager=getSystemService(UsbManager::class.java)
+        check(manager.hasPermission(device))
+        val iface=(0 until device.interfaceCount).map(device::getInterface).single {
+            interfaceName(it.interfaceClass,it.interfaceSubclass,it.interfaceProtocol)=="ADB"
+        }
+        val bulk=(0 until iface.endpointCount).map(iface::getEndpoint).filter { it.type==2 }
+        val input=bulk.single { it.direction==128 }
+        val output=bulk.single { it.direction==0 }
+        val job=coroutineContext.job
+        val connection=requireNotNull(manager.openDevice(device))
+        try {
+            check(connection.claimInterface(iface,false))
+            val wire=object:AgentWire {
+                override fun write(bytes:ByteArray) {
+                    job.ensureActive()
+                    check(connection.bulkTransfer(output,bytes,bytes.size,5000)==bytes.size)
+                }
+                override fun read(size:Int):ByteArray {
+                    val bytes=ByteArray(size)
+                    var offset=0
+                    while(offset<size) {
+                        job.ensureActive()
+                        val n=connection.bulkTransfer(input,bytes,offset,size-offset,45000)
+                        check(n>0)
+                        offset+=n
+                    }
+                    return bytes
+                }
+            }
+            block(AgentTransport(wire))
+        } finally {
+            runCatching { connection.releaseInterface(iface) }
+            connection.close()
+        }
+    }

@@ -103,6 +103,7 @@ internal fun WirelessInfo.actionLabel()=when {
     val device=d.linked
     if(device!=null) {
         DeviceReadings(device)
+        ConsoleTabs(-1) { d.sheet="WirelessTab$it" }
         Button({d.sheet="WirelessCheck"},Modifier.fillMaxWidth()) { Text(uiText(diagnoseLabel)) }
         if(device.canInstall || device.current) FilledTonalButton({d.sheet="WirelessInstall"},Modifier.fillMaxWidth()) {
             Text(uiText(device.actionLabel())+" · "+device.version)
