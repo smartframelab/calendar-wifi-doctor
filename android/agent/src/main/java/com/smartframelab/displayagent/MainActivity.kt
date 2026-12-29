@@ -180,7 +180,17 @@ private fun DisplayCheck() {
                     Button(onClick = { if (job == null) start() else stop() }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Text(resources.getString(if (job == null) R.string.start else R.string.stop))
                     }
-                    DeviceInfoPanel(resources, info)
+                    var counter by remember { mutableIntStateOf(0) }
+                    var samples by remember(counter, info) { mutableStateOf(emptyMap<Fact,String>()) }
+                    if (job == null) {
+                        TextButton(onClick = { counter++ }) {
+                            Text("Check sensors offline|离线检测传感器|Comprobar sensores sin conexión|Sensoren offline prüfen|Sensörleri çevrimdışı denetle".localized(resources.configuration.locales[0].language))
+                        }
+                        LaunchedEffect(counter, info) {
+                            if (counter > 0) samples = context.readSensors()
+                        }
+                    }
+                    DeviceInfoPanel(resources, info.copy(snapshot = info.snapshot.copy(facts = info.snapshot.facts + samples)))
                 } else {
                     val actions: @Composable () -> Unit = {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,8 +256,9 @@ private fun DeviceInfoPanel(res: Resources, info: DeviceInfo) {
     Surface(shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(res.getString(R.string.info), style = MaterialTheme.typography.titleMedium)
+            HardwarePanel(info.snapshot.facts,lang)
             val rows = data.map { res.getString(it.first) to it.second } +
-                info.snapshot.facts.reportRows(lang) +
+                info.snapshot.facts.filterKeys { it < Fact.Bluetooth }.reportRows(lang) +
                 info.snapshot.local.filterNot { it.first == "RSSI" || it.first.startsWith("Network|") }
                     .map { it.first.localized(lang) to it.second.localized(lang) }
             SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -283,7 +294,7 @@ private fun ResultPanel(res: Resources, result: Receipt, modifier: Modifier) {
             var showCode by remember(result,detailed) { mutableStateOf(false) }
             if (result.extended != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Include device details (Android 0.9.7+)|附带设备明细（安卓 0.9.7+）|Incluir datos del dispositivo (Android 0.9.7+)|Gerätedetails mitsenden (Android 0.9.7+)|Cihaz bilgilerini ekle (Android 0.9.7+)".localized(lang), Modifier.weight(1f))
+                    Text("Include device details (Android 0.9.8+)|附带设备明细（安卓 0.9.8+）|Incluir datos del dispositivo (Android 0.9.8+)|Gerätedetails mitsenden (Android 0.9.8+)|Cihaz bilgilerini ekle (Android 0.9.8+)".localized(lang), Modifier.weight(1f))
                     Switch(detailed,{detailed=it})
                 }
                 if (detailed) Text("Includes model, system, storage and network metrics. No addresses.|含型号、系统、存储及网络指标，不含网络地址。|Incluye modelo, sistema, espacio y red sin direcciones.|Modell, System, Speicher und Netzwerte ohne Adressen.|Model, sistem, depolama ve ağ ölçümleri dahil. Adresler hariç.".localized(lang), style=MaterialTheme.typography.bodySmall)

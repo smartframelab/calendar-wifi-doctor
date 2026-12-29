@@ -406,7 +406,8 @@ internal fun ToolRow(content: @Composable FlowRowScope.() -> Unit) {
                             d.receipt?.let { sample ->
                                 Panel {
                                     Text(sample.description(showRadio=true))
-                                    sample.details.reportRows(reportLanguage()).forEach { (key,value) -> CopyLine("$key · $value") }
+                                    HardwarePanel(sample.details,reportLanguage())
+                                    sample.details.filterKeys { it < Fact.Bluetooth }.reportRows(reportLanguage()).forEach { (key,value) -> CopyLine("$key · $value") }
                                 }
                             }
                             PhoneReport(d)
@@ -1094,7 +1095,10 @@ private fun PhoneReport(d:Doctor) {
         if (expanded) {
             Text("Local only. These details stay out of shared reports.|仅本机可见，分享报告不含这些明细。|Estos datos no se comparten.|Nur lokal, nicht im geteilten Bericht.|Yalnızca bu cihazda. Paylaşılan rapora eklenmez.".localized(lang))
             TextButton({ refresh++ }) { Text("Refresh|刷新|Actualizar|Aktualisieren|Yenile".localized(lang)) }
-            info.facts.reportRows(lang).forEach { (k,v) -> CopyLine("$k · $v") }
+            var samples by remember(info,refresh) { mutableStateOf(emptyMap<Fact,String>()) }
+            LaunchedEffect(info,refresh) { samples = context.readSensors() }
+            HardwarePanel(info.facts + samples,lang)
+            info.facts.filterKeys { it < Fact.Bluetooth }.reportRows(lang).forEach { (k,v) -> CopyLine("$k · $v") }
             info.local.forEach { (k,v) -> CopyLine(k.localized(lang)+" · "+v.localized(lang)) }
             if(d.connected && d.ssid.isNotBlank()) CopyLine("SSID · "+d.ssid)
         }

@@ -68,6 +68,25 @@ class DisplayReceiptTest {
 }
 
 class DetailedReceiptTest {
+    @Test fun unavailableAndMissingAreDifferent() {
+        assertEquals(12, Fact.entries.count { it >= Fact.Light })
+        assertEquals(0,hardwareStatus("0.00 lx"))
+        assertEquals(1,hardwareStatus("missing"))
+        for(state in listOf("no-data","declared","unreadable")) assertEquals(2,hardwareStatus(state))
+    }
+
+    @Test fun sensorResultsKeepUnitsAndLegacyCodesStayReadable() {
+        val base=DisplayReceipt.createAgent(listOf(12),null,"W",24,-32)
+        val values=mapOf(Fact.Light to "0.00 lx",Fact.Gravity to "missing",Fact.Proximity to "declared",
+            Fact.Acceleration to "0.12, -1.00, 9.70 m/s²",Fact.Bluetooth to "off")
+        val code=requireNotNull(DetailCode.encode(base,values))
+        assertTrue(code.startsWith("SFL3:"))
+        assertEquals(values,requireNotNull(DisplayReceipt.parse(code)).details)
+        assertNull(DisplayReceipt.parse(code.replace("SFL3","SFL2")))
+        assertEquals("已关闭",values.reportRows("zh").last().second)
+        assertEquals("0.00 lx",values.reportRows("en").first().second)
+    }
+
     @Test fun acDisplayWithoutBatteryDoesNotReportEmptyBattery() {
         assertEquals("none", batteryReading(false,0,100))
         assertEquals("无电池",mapOf(Fact.Power to "none").reportRows("zh").single().second)

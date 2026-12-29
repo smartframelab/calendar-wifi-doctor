@@ -105,5 +105,6 @@ internal fun Context.deviceSnapshot(route: Network?): AndroidSnapshot {
         link?.dnsServers?.forEach { add("DNS" to it.hostAddress.orEmpty()) }
         if(link!=null && Build.VERSION.SDK_INT>=28) add("Private DNS|私人 DNS|DNS privado|Privates DNS|Özel DNS" to if(link.isPrivateDnsActive) "On|开|Sí|An|Açık" else "Off|关|No|Aus|Kapalı")
     }
-    return AndroidSnapshot(facts,local)
+    val hardware = hardware()
+    return AndroidSnapshot(hardware.facts + facts,local + hardware.local)
 }

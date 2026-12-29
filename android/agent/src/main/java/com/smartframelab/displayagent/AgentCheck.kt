@@ -134,7 +134,10 @@ internal suspend fun checkDisplay(
     val transfer = runChecks(client, ::verifyRoute) { step ->
         withContext(Dispatchers.Main.immediate) { onProgress(step) }
     }
-    val info = context.deviceInfo(network)
+    val device = context.deviceInfo(network)
+    val readings = context.readSensors()
+    verifyRoute()
+    val info = device.copy(snapshot = device.snapshot.copy(facts = device.snapshot.facts + readings))
     val code = transfer.encode(info)
     val details = info.snapshot.facts + (Fact.Samples to transfer.times.joinToString(" / ") { it?.toString() ?: "-" })
     val extended = DetailCode.encode(code,details)?.let { payload -> qr(payload)?.let { payload to it } }

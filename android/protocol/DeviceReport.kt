@@ -2,7 +2,7 @@ package com.smartframelab.wifidoctor
 
 import java.util.Base64
 
-// The SFL2 wire order is fixed. Only these fields can cross devices.
+// The SFL2 prefix through Samples and SFL3 wire order is fixed. Only these fields can cross devices.
 enum class Fact(val labels: String) {
     Maker("Manufacturer|制造商|Fabricante|Hersteller|Üretici"),
     Brand("Brand|品牌|Marca|Marke|Marka"),
@@ -30,7 +30,25 @@ enum class Fact(val labels: String) {
     Portal("Sign-in required|需网页登录|Requiere inicio de sesión|Anmeldung nötig|Oturum gerekli"),
     Security("Wi-Fi security|无线安全协议|Seguridad Wi-Fi|WLAN-Sicherheit|Wi-Fi güvenliği"),
     Supply("Power source|供电方式|Alimentación|Stromversorgung|Güç kaynağı"),
-    Samples("Three requests (ms)|三次请求（毫秒）|Tres solicitudes (ms)|Drei Anfragen (ms)|Üç istek (ms)")
+    Samples("Three requests (ms)|三次请求（毫秒）|Tres solicitudes (ms)|Drei Anfragen (ms)|Üç istek (ms)"),
+    Bluetooth("Bluetooth|蓝牙|Bluetooth|Bluetooth|Bluetooth"),
+    BLE("Bluetooth LE|低功耗蓝牙|Bluetooth LE|Bluetooth LE|Bluetooth LE"),
+    Location("Location switch|定位开关|Ubicación|Standort|Konum"),
+    GPS("GPS|卫星定位 GPS|GPS|GPS|GPS"),
+    NetworkLocation("Network positioning|网络定位|Ubicación por red|Netzwerkortung|Ağ konumu"),
+    Light("Ambient light|环境光|Luz ambiental|Umgebungslicht|Ortam ışığı"),
+    Acceleration("Accelerometer XYZ|加速度 XYZ|Acelerómetro XYZ|Beschleunigung XYZ|İvme XYZ"),
+    Gravity("Gravity XYZ|重力 XYZ|Gravedad XYZ|Schwerkraft XYZ|Yerçekimi XYZ"),
+    Proximity("Proximity|接近感应|Proximidad|Näherung|Yakınlık"),
+    Gyro("Gyroscope XYZ|陀螺仪 XYZ|Giroscopio XYZ|Gyroskop XYZ|Jiroskop XYZ"),
+    Compass("Magnetic field XYZ|磁场 XYZ|Campo magnético XYZ|Magnetfeld XYZ|Manyetik alan XYZ"),
+    Pressure("Pressure|气压|Presión|Luftdruck|Basınç"),
+    Linear("Linear acceleration|线性加速度|Aceleración lineal|Lineare Beschleunigung|Doğrusal ivme"),
+    Rotation("Rotation vector|旋转矢量|Vector de rotación|Rotationsvektor|Dönüş vektörü"),
+    Steps("Step counter|计步器|Podómetro|Schrittzähler|Adım sayacı"),
+    Temperature("Ambient temperature|环境温度|Temperatura ambiente|Umgebungstemperatur|Ortam sıcaklığı"),
+    Humidity("Humidity|相对湿度|Humedad|Luftfeuchtigkeit|Nem")
+
 }
 
 fun String.localized(lang: String) = split('|').let { options ->
@@ -39,6 +57,17 @@ fun String.localized(lang: String) = split('|').let { options ->
 
 fun Map<Fact,String>.reportRows(lang: String) = entries.map { (key, raw) ->
     key.labels.localized(lang) to when {
+        key >= Fact.Bluetooth -> when(raw) {
+            "on" -> "On|已开启|Activado|An|Açık"
+            "off" -> "Off|已关闭|Desactivado|Aus|Kapalı"
+            "present" -> "Available|可用|Disponible|Verfügbar|Mevcut"
+            "missing" -> "Missing|缺失|Ausente|Fehlend|Eksik"
+            "declared" -> "Declared only|仅声明，无法访问|Declarado sin acceso|Nur deklariert|Yalnızca bildirildi"
+            "unknown-state" -> "Switch status unavailable|开关状态不可读|Estado desconocido|Status unbekannt|Durum bilinmiyor"
+            "no-data" -> "No sample received|未收到读数|Sin muestra|Kein Messwert|Örnek yok"
+            "unreadable" -> "Cannot read|无法读取|Sin acceso|Kein Zugriff|Okunamıyor"
+            else -> raw
+        }.localized(lang)
         key == Fact.Power && raw=="none" -> "No battery|无电池|Sin batería|Kein Akku|Pil yok".localized(lang)
         key == Fact.Supply && raw=="Battery" -> Fact.Power.labels.localized(lang)
         key == Fact.Supply && raw=="Wireless" -> "Wireless|无线充电|Inalámbrica|Kabellos|Kablosuz".localized(lang)
@@ -49,20 +78,28 @@ fun Map<Fact,String>.reportRows(lang: String) = entries.map { (key, raw) ->
     }
 }
 
+internal fun hardwareStatus(raw:String) = when(raw) {
+    "missing" -> 1
+    "declared","no-data","unreadable","unknown-state" -> 2
+    else -> 0
+}
+
 internal object DetailCode {
     const val MAX = 768
-    private val safe = Regex("""[\p{L}\p{N} .,+_()/×%:-]{1,48}""")
+    private val safe = Regex("""[\p{L}\p{N} .,+_()/×°%:-]{1,48}""")
     fun encode(base:String, facts:Map<Fact,String>):String? {
         if (!base.startsWith("SFL1:A:") || facts.isEmpty()) return null
-        val data = Fact.entries.joinToString("|") { facts[it]?.takeIf(safe::matches).orEmpty() }
+        val sensors = facts.keys.any { it >= Fact.Bluetooth }
+        val keys = if(sensors) Fact.entries else Fact.entries.take(Fact.Samples.ordinal+1)
+        val data = keys.joinToString("|") { facts[it]?.takeIf(safe::matches).orEmpty() }
         val payload = Base64.getUrlEncoder().withoutPadding().encodeToString(data.toByteArray())
-        return ("SFL2"+base.drop(4)+":"+payload).takeIf { it.length<=MAX }
+        return ((if(sensors) "SFL3" else "SFL2")+base.drop(4)+":"+payload).takeIf { it.length<=MAX }
     }
-    fun decode(payload:String):Map<Fact,String>? {
+    fun decode(payload:String, sensors:Boolean):Map<Fact,String>? {
         if (payload.length>MAX) return null
         val bytes = runCatching { Base64.getUrlDecoder().decode(payload) }.getOrNull() ?: return null
         val parts = bytes.toString(Charsets.UTF_8).split('|')
-        if (parts.size!=Fact.entries.size || parts.none(String::isNotEmpty)) return null
+        if (parts.size!=(if(sensors) Fact.entries.size else Fact.Samples.ordinal+1) || parts.none(String::isNotEmpty)) return null
         val result = linkedMapOf<Fact,String>()
         for ((key,value) in Fact.entries.zip(parts)) {
             if (value.isEmpty()) continue
